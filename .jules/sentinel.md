@@ -1,0 +1,4 @@
+## 2024-05-23 - Unsafe Transmute of Temporary Borrow
+**Vulnerability:** Found `unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) }` in `sulis_view/src/area_view.rs`. This created a `'static` reference to a `RefMut` borrow that was dropped at the end of the loop iteration, leading to a use-after-free when the reference was accessed later.
+**Learning:** `unsafe` blocks used to bypass lifetime checks on temporary borrows are extremely dangerous, even if the data itself technically lives long enough (in an `Rc`). The borrow checker correctly identifies that the *access path* (the `RefMut`) is invalid.
+**Prevention:** Instead of cheating lifetimes with `transmute`, structure the code to keep the necessary guards (`RefMut`) alive for the required duration. In this case, storing `RefMut` guards in a `Vec` declared before the consumer (`to_draw`) allowed using safe references.

@@ -17,7 +17,6 @@
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 use std::cmp::{self, Ordering};
-use std::mem;
 use std::rc::Rc;
 use std::time;
 
@@ -370,29 +369,43 @@ impl AreaView {
         millis: u32,
     ) {
         // let start_time = time::Instant::now();
+        let mgr = GameState::turn_manager();
+        let mgr = mgr.borrow();
+
+        // Keep Rcs alive so we can borrow them
+        let mut entity_rcs: Vec<Rc<RefCell<EntityState>>> = Vec::new();
+
+        for index in state.entity_iter() {
+            let entity = mgr.entity(*index);
+            {
+                let e = entity.borrow();
+                if !e
+                    .location_points()
+                    .any(|p| state.is_pc_visible(p.x, p.y))
+                {
+                    continue;
+                }
+            }
+            entity_rcs.push(entity);
+        }
+
+        // Holds the RefMut guards to keep the entity borrows valid during sorting and drawing
+        let mut entity_borrows: Vec<RefMut<EntityState>> = Vec::with_capacity(entity_rcs.len());
+
+        for entity_rc in entity_rcs.iter() {
+            let mut entity = entity_rc.borrow_mut();
+            entity.cache(renderer, &mut self.entity_texture_cache);
+            entity_borrows.push(entity);
+        }
+
         let mut to_draw: Vec<&dyn AreaDrawable> = Vec::new();
 
         for prop_state in state.props().iter() {
             to_draw.push(prop_state);
         }
 
-        let mgr = GameState::turn_manager();
-        let mgr = mgr.borrow();
-        for index in state.entity_iter() {
-            let entity = mgr.entity(*index);
-            let mut entity = entity.borrow_mut();
-            if !entity
-                .location_points()
-                .any(|p| state.is_pc_visible(p.x, p.y))
-            {
-                continue;
-            }
-
-            entity.cache(renderer, &mut self.entity_texture_cache);
-
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
-
-            to_draw.push(entity);
+        for entity in entity_borrows.iter() {
+            to_draw.push(&**entity);
         }
 
         to_draw.sort_by(|a, b| {
