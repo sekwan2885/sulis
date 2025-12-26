@@ -31,6 +31,8 @@ type KeyPressCallback = Rc<dyn Fn(&Rc<RefCell<Widget>>, &mut InputField, InputAc
 
 pub struct InputField {
     pub text: String,
+    placeholder: Option<String>,
+    was_focused: bool,
     label: Rc<RefCell<Label>>,
     carat: Option<Rc<dyn Image>>,
     carat_width: f32,
@@ -45,6 +47,8 @@ impl InputField {
     pub fn new(text: &str) -> Rc<RefCell<InputField>> {
         Rc::new(RefCell::new(InputField {
             text: text.to_string(),
+            placeholder: None,
+            was_focused: false,
             label: Label::new(text),
             carat: None,
             carat_width: 1.0,
@@ -58,6 +62,10 @@ impl InputField {
 
     pub fn set_ignore_next(&mut self) {
         self.ignore_next = true;
+    }
+
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = Some(text.to_string());
     }
 
     pub fn set_key_press_callback(&mut self, cb: KeyPressCallback) {
@@ -100,11 +108,31 @@ impl WidgetKind for InputField {
         true
     }
 
+    fn update(&mut self, widget: &Rc<RefCell<Widget>>, _millis: u32) {
+        let focused = widget.borrow().state.has_keyboard_focus();
+        if self.was_focused != focused {
+            self.was_focused = focused;
+            widget.borrow_mut().invalidate_layout();
+        }
+    }
+
     fn layout(&mut self, widget: &mut Widget) {
-        if let Some(ref text) = self.label.borrow().text {
+        let show_placeholder = self.text.is_empty()
+            && self.placeholder.is_some()
+            && !widget.state.has_keyboard_focus();
+
+        if show_placeholder {
+            if let Some(ref text) = self.placeholder {
+                widget.state.add_text_arg("0", text);
+            }
+        } else if let Some(ref text) = self.label.borrow().text {
             widget.state.add_text_arg("0", text);
         }
         widget.do_base_layout();
+
+        if show_placeholder {
+            widget.state.text_params.color.a *= 0.5;
+        }
 
         if let Some(ref font) = widget.state.font {
             widget.state.text_renderer = Some(Box::new(LineRenderer::new(font)));
