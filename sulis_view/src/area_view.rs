@@ -17,7 +17,6 @@
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 use std::cmp::{self, Ordering};
-use std::mem;
 use std::rc::Rc;
 use std::time;
 
@@ -370,29 +369,43 @@ impl AreaView {
         millis: u32,
     ) {
         // let start_time = time::Instant::now();
-        let mut to_draw: Vec<&dyn AreaDrawable> = Vec::new();
 
-        for prop_state in state.props().iter() {
-            to_draw.push(prop_state);
-        }
+        // The entities (RCs) must outlive the guards
+        let mut entity_rcs = Vec::new();
+        // The entity guards must outlive to_draw
+        let mut entity_guards = Vec::new();
 
         let mgr = GameState::turn_manager();
         let mgr = mgr.borrow();
         for index in state.entity_iter() {
             let entity = mgr.entity(*index);
-            let mut entity = entity.borrow_mut();
-            if !entity
+            let mut entity_ref = entity.borrow_mut();
+            if !entity_ref
                 .location_points()
                 .any(|p| state.is_pc_visible(p.x, p.y))
             {
                 continue;
             }
 
-            entity.cache(renderer, &mut self.entity_texture_cache);
+            entity_ref.cache(renderer, &mut self.entity_texture_cache);
+            // Drop the borrow so we can move the Rc
+            drop(entity_ref);
+            entity_rcs.push(entity);
+        }
 
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
+        // Re-borrow and store guards
+        for entity in &entity_rcs {
+            entity_guards.push(entity.borrow_mut());
+        }
 
-            to_draw.push(entity);
+        let mut to_draw: Vec<&dyn AreaDrawable> = Vec::new();
+
+        for prop_state in state.props().iter() {
+            to_draw.push(prop_state);
+        }
+
+        for entity in &entity_guards {
+            to_draw.push(&**entity);
         }
 
         to_draw.sort_by(|a, b| {
