@@ -284,9 +284,24 @@ impl WidgetKind for MainMenu {
             new.borrow_mut().state.set_enabled(false);
             load.borrow_mut().state.set_enabled(false);
             module_title.borrow_mut().state.set_visible(false);
+
+            let message = "A Campaign must be selected first.";
+            Widget::kind_mut::<Button>(&cont).set_tooltip(message.to_string());
+            Widget::kind_mut::<Button>(&new).set_tooltip(message.to_string());
+            Widget::kind_mut::<Button>(&load).set_tooltip(message.to_string());
+
         } else if !save_file::has_available_save_files() {
             cont.borrow_mut().state.set_enabled(false);
             load.borrow_mut().state.set_enabled(false);
+
+            let message = "No saved games found.";
+            Widget::kind_mut::<Button>(&cont).set_tooltip(message.to_string());
+            Widget::kind_mut::<Button>(&load).set_tooltip(message.to_string());
+        } else {
+            // Ensure tooltips are cleared if conditions are not met
+            Widget::kind_mut::<Button>(&cont).clear_tooltip();
+            Widget::kind_mut::<Button>(&new).clear_tooltip();
+            Widget::kind_mut::<Button>(&load).clear_tooltip();
         }
 
         Widget::add_children_to(
