@@ -1,0 +1,4 @@
+## 2024-05-23 - [Unsafe Transmute Lifetime Extension]
+**Vulnerability:** Found `unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) }` used to extend the lifetime of a reference derived from a `RefMut` guard. This resulted in a Use-After-Free (UAF) because the guard was dropped while the reference was still in use.
+**Learning:** `mem::transmute` to `'static` is almost always a bug in application code. It hides lifetime errors that the borrow checker is trying to prevent. In this case, it was used to put short-lived references into a collection that appeared to need longer lifetimes.
+**Prevention:** Instead of `unsafe`, use an intermediate collection (like `Vec<RefMut<T>>`) to hold the guards alive for the required scope. This "guard anchoring" pattern satisfies the borrow checker safely.
