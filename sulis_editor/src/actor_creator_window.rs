@@ -288,10 +288,14 @@ impl WidgetKind for ActorCreatorWindow {
                 let (_, window) = Widget::parent_mut::<ActorCreatorWindow>(widget);
                 window.save();
             })));
-        accept
-            .borrow_mut()
-            .state
-            .set_enabled(self.selected_race.is_some());
+        let enabled = self.selected_race.is_some();
+        accept.borrow_mut().state.set_enabled(enabled);
+        if !enabled {
+            Widget::kind_mut::<Button>(&accept)
+                .set_tooltip(Some("Select a race to continue".to_string()));
+        } else {
+            Widget::kind_mut::<Button>(&accept).set_tooltip(None);
+        }
 
         let race_pane = Widget::empty("race_pane");
 
