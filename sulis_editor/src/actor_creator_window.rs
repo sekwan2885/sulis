@@ -141,6 +141,7 @@ impl ActorCreatorWindow {
 
     fn populate_hue_pane(&mut self, pane: &Rc<RefCell<Widget>>) {
         let prev = Widget::with_theme(Button::empty(), "prev_button");
+        Widget::kind_mut::<Button>(&prev).set_tooltip("Decrease Hue");
         prev.borrow_mut()
             .state
             .add_callback(Callback::new(Rc::new(move |widget, _| {
@@ -157,6 +158,7 @@ impl ActorCreatorWindow {
             })));
 
         let next = Widget::with_theme(Button::empty(), "next_button");
+        Widget::kind_mut::<Button>(&next).set_tooltip("Increase Hue");
         next.borrow_mut()
             .state
             .add_callback(Callback::new(Rc::new(move |widget, _| {
@@ -188,6 +190,7 @@ impl ActorCreatorWindow {
 
             let title = Widget::with_theme(Label::new(&format!("{:?}", layer)), "title");
             let prev = Widget::with_theme(Button::empty(), "prev_button");
+            Widget::kind_mut::<Button>(&prev).set_tooltip("Previous Image");
 
             let len = images.len();
             let images_ref = images.clone();
@@ -204,6 +207,7 @@ impl ActorCreatorWindow {
                 })));
 
             let next = Widget::with_theme(Button::empty(), "next_button");
+            Widget::kind_mut::<Button>(&next).set_tooltip("Next Image");
 
             let images_ref = images.clone();
             next.borrow_mut()
