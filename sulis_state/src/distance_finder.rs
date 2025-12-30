@@ -107,7 +107,29 @@ pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
 }
 
 pub fn is_within(parent: &impl Locatable, target: &impl Locatable, max_dist: f32) -> bool {
-    dist(parent, target) <= max_dist
+    if max_dist < 0.0 {
+        return false;
+    }
+
+    let (cx, cy) = center(parent);
+
+    let (tx, ty) = center(target);
+    let (w, h) = target.size();
+
+    // closest distance from cx, cy to axis aligned rect centered
+    // on tx, ty
+
+    let mut dx = (cx - tx).abs() - w / 2.0;
+    let mut dy = (cy - ty).abs() - h / 2.0;
+
+    if dx < 0.0 {
+        dx = 0.0;
+    }
+    if dy < 0.0 {
+        dy = 0.0;
+    }
+
+    (dx * dx + dy * dy) <= max_dist * max_dist
 }
 
 pub fn is_within_attack_dist<T: Locatable>(parent: &EntityState, target: &T) -> bool {
