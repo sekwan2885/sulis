@@ -18,9 +18,11 @@ use std::any::Any;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use std::path::Path;
+
 use sulis_core::config::Config;
 use sulis_core::ui::{Callback, Widget, WidgetKind};
-use sulis_core::widgets::{Button, InputField, Label, Spinner};
+use sulis_core::widgets::{Button, ConfirmationWindow, InputField, Label, Spinner};
 use sulis_module::area::{LocationKind, OnRest};
 
 use crate::AreaEditor;
@@ -65,14 +67,42 @@ impl WidgetKind for SaveWindow {
         save.borrow_mut()
             .state
             .add_callback(Callback::new(Rc::new(move |widget, _kind| {
-                let (parent, _) = Widget::parent::<SaveWindow>(widget);
+                let (save_window_widget, _) = Widget::parent::<SaveWindow>(widget);
                 let filename_prefix = format!(
                     "../{}/{}/areas/",
                     Config::resources_config().campaigns_directory,
                     Config::editor_config().module
                 );
-                area_editor_kind_ref.borrow().model.save(&filename_prefix);
-                parent.borrow_mut().mark_for_removal();
+
+                let filename = format!(
+                    "{}/{}.yml",
+                    filename_prefix,
+                    area_editor_kind_ref.borrow().model.filename()
+                );
+
+                if Path::new(&filename).exists() {
+                    let area_editor_kind_ref = Rc::clone(&area_editor_kind_ref);
+                    let save_window_widget = Rc::clone(&save_window_widget);
+
+                    let confirm = Widget::with_theme(
+                        ConfirmationWindow::new(Callback::new(Rc::new(move |widget, _| {
+                            let (confirm_window, _) = Widget::parent::<ConfirmationWindow>(widget);
+
+                            area_editor_kind_ref.borrow().model.save(&filename_prefix);
+
+                            confirm_window.borrow_mut().mark_for_removal();
+                            save_window_widget.borrow_mut().mark_for_removal();
+                        }))),
+                        "overwrite_confirmation",
+                    );
+
+                    confirm.borrow_mut().state.set_modal(true);
+                    let root = Widget::get_root(widget);
+                    Widget::add_child_to(&root, confirm);
+                } else {
+                    area_editor_kind_ref.borrow().model.save(&filename_prefix);
+                    save_window_widget.borrow_mut().mark_for_removal();
+                }
             })));
 
         let content = Widget::empty("content");
