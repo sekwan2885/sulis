@@ -15,7 +15,7 @@
 //  along with Sulis.  If not, see <http://www.gnu.org/licenses/>
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::BinaryHeap;
 use std::time;
 use std::{f32, ptr};
 
@@ -95,9 +95,9 @@ pub struct PathFinder {
     f_score: Vec<i32>,
     g_score: Vec<i32>,
     open: BinaryHeap<OpenEntry>,
-    open_set: HashSet<i32>,
-    closed: HashSet<i32>,
-    came_from: HashMap<i32, i32>,
+    open_set: Vec<u8>,
+    closed: Vec<u8>,
+    came_from: Vec<i32>,
 
     dest_x: f32,
     dest_y: f32,
@@ -117,9 +117,9 @@ impl PathFinder {
             f_score: vec![0; (width * height) as usize],
             g_score: vec![0; (width * height) as usize],
             open: BinaryHeap::new(),
-            open_set: HashSet::default(),
-            closed: HashSet::default(),
-            came_from: HashMap::default(),
+            open_set: vec![0; (width * height) as usize],
+            closed: vec![0; (width * height) as usize],
+            came_from: vec![-1; (width * height) as usize],
             dest_x: 0.0,
             dest_y: 0.0,
             dest_w_over2: 0.0,
@@ -186,16 +186,13 @@ impl PathFinder {
 
         // the set of discovered nodes that are not evaluated yet
         self.open.clear();
-        self.open_set.clear();
-
-        // the set of nodes that have already been evaluated
-        self.closed.clear();
-
-        // for each node, the node it can be most efficiently reached from
-        self.came_from.clear();
 
         // let f_g_init_time = time::Instant::now();
         unsafe {
+            ptr::write_bytes(self.open_set.as_mut_ptr(), 0, self.open_set.len());
+            ptr::write_bytes(self.closed.as_mut_ptr(), 0, self.closed.len());
+            ptr::write_bytes(self.came_from.as_mut_ptr(), 0xFF, self.came_from.len());
+
             // memset g_score and f_score to a large integer value
             // benchmarking revealed that setting these values using the naive
             // approach is the majority of time spent for most path finds
@@ -209,7 +206,7 @@ impl PathFinder {
 
         self.open
             .push(OpenEntry::new(start, self.f_score[start as usize]));
-        self.open_set.insert(start);
+        self.open_set[start as usize] = 1;
 
         // info!("Spent {} secs in path find init", util::format_elapsed_secs(start_time.elapsed()));
 
@@ -248,7 +245,7 @@ impl PathFinder {
                 return Some(path);
             }
 
-            self.closed.insert(current);
+            self.closed[current as usize] = 1;
 
             let neighbors = self.get_neighbors(current);
             for neighbor in neighbors.iter() {
@@ -257,7 +254,7 @@ impl PathFinder {
                     continue;
                 }
                 //trace!("Checking neighbor {}", neighbor);
-                if self.closed.contains(&neighbor) {
+                if self.closed[neighbor as usize] != 0 {
                     //trace!("Already evaluated.");
                     continue; // neighbor has already been evaluated
                 }
@@ -267,7 +264,7 @@ impl PathFinder {
                 let neighbor_y = neighbor / self.width;
 
                 if !checker.passable(neighbor_x, neighbor_y) {
-                    self.closed.insert(neighbor);
+                    self.closed[neighbor as usize] = 1;
                     //trace!("Not passable");
                     continue;
                 }
@@ -280,7 +277,7 @@ impl PathFinder {
                     continue; // this is not a better path
                 }
 
-                self.came_from.insert(neighbor, current);
+                self.came_from[neighbor as usize] = current;
 
                 self.g_score[neighbor as usize] = tentative_g_score;
                 self.f_score[neighbor as usize] = tentative_g_score + self.dist_squared(neighbor);
@@ -311,10 +308,11 @@ impl PathFinder {
 
         loop {
             //trace!("Current {}", current);
-            current = match self.came_from.get(&current) {
-                None => break,
-                Some(point) => *point,
-            };
+            let parent = self.came_from[current as usize];
+            if parent == -1 {
+                break;
+            }
+            current = parent;
             path.push(self.get_point(current));
         }
 
@@ -360,18 +358,18 @@ impl PathFinder {
 
     #[inline]
     fn push_to_open_set(&mut self, index: i32, f_score: i32) {
-        if self.open_set.contains(&index) {
+        if self.open_set[index as usize] != 0 {
             return;
         }
 
-        self.open_set.insert(index);
+        self.open_set[index as usize] = 1;
         self.open.push(OpenEntry::new(index, f_score));
     }
 
     #[inline]
     fn pop_lowest_f_score_in_open_set(&mut self) -> i32 {
         let entry = self.open.pop().unwrap();
-        self.open_set.remove(&entry.index);
+        self.open_set[entry.index as usize] = 0;
         entry.index
     }
 
