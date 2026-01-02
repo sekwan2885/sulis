@@ -272,6 +272,7 @@ impl WidgetKind for ActorCreatorWindow {
 
     fn on_add(&mut self, widget: &Rc<RefCell<Widget>>) -> Vec<Rc<RefCell<Widget>>> {
         let close = Widget::with_theme(Button::empty(), "close");
+        Widget::kind_mut::<Button>(&close).set_tooltip("Close");
         close
             .borrow_mut()
             .state
