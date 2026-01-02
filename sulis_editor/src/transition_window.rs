@@ -74,6 +74,7 @@ impl WidgetKind for TransitionWindow {
         let mut widgets: Vec<Rc<RefCell<Widget>>> = Vec::new();
 
         let close = Widget::with_theme(Button::empty(), "close");
+        Widget::kind_mut::<Button>(&close).set_tooltip("Close");
         close
             .borrow_mut()
             .state
