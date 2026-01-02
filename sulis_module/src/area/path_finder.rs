@@ -218,7 +218,10 @@ impl PathFinder {
         let mut iterations = 0;
         while iterations < self.max_iterations && !self.open.is_empty() {
             let current = self.pop_lowest_f_score_in_open_set();
-            if self.is_goal(checker, current, dest_dist_squared) {
+            let c_x = current % self.width;
+            let c_y = current / self.width;
+
+            if self.is_goal(checker, current, c_x, c_y, dest_dist_squared) {
                 trace!(
                     "Path loop time: {}",
                     util::format_elapsed_secs(loop_start_time.elapsed())
@@ -250,8 +253,8 @@ impl PathFinder {
 
             self.closed.insert(current);
 
-            let neighbors = self.get_neighbors(current);
-            for neighbor in neighbors.iter() {
+            let neighbors = self.get_neighbors(current, c_x, c_y);
+            for (neighbor, neighbor_x, neighbor_y) in neighbors.iter() {
                 let neighbor = *neighbor;
                 if neighbor == -1 {
                     continue;
@@ -263,8 +266,8 @@ impl PathFinder {
                 }
 
                 // we compute the passability of each point as needed here
-                let neighbor_x = neighbor % self.width;
-                let neighbor_y = neighbor / self.width;
+                let neighbor_x = *neighbor_x;
+                let neighbor_y = *neighbor_y;
 
                 if !checker.passable(neighbor_x, neighbor_y) {
                     self.closed.insert(neighbor);
@@ -283,7 +286,7 @@ impl PathFinder {
                 self.came_from.insert(neighbor, current);
 
                 self.g_score[neighbor as usize] = tentative_g_score;
-                self.f_score[neighbor as usize] = tentative_g_score + self.dist_squared(neighbor);
+                self.f_score[neighbor as usize] = tentative_g_score + self.dist_squared_coords(neighbor_x, neighbor_y);
                 self.push_to_open_set(neighbor, self.f_score[neighbor as usize]);
             }
             iterations += 1;
@@ -298,8 +301,8 @@ impl PathFinder {
     }
 
     #[inline]
-    fn is_goal<T: LocationChecker>(&self, checker: &T, current: i32, dest_dist_squared: i32) -> bool {
-        self.dist_squared(current) <= dest_dist_squared && !checker.in_friend_space(current)
+    fn is_goal<T: LocationChecker>(&self, checker: &T, current: i32, c_x: i32, c_y: i32, dest_dist_squared: i32) -> bool {
+        self.dist_squared_coords(c_x, c_y) <= dest_dist_squared && !checker.in_friend_space(current)
     }
 
     #[inline]
@@ -331,7 +334,7 @@ impl PathFinder {
 
     #[inline]
     // using an array here instead of a vec is much faster
-    fn get_neighbors(&self, point: i32) -> [i32; 4] {
+    fn get_neighbors(&self, point: i32, cx: i32, cy: i32) -> [(i32, i32, i32); 4] {
         let width = self.width;
         let height = self.height;
 
@@ -340,18 +343,18 @@ impl PathFinder {
         let left = point - 1;
         let bottom = point + width;
 
-        let mut neighbors = [-1; 4];
-        if top > 0 {
-            neighbors[0] = top;
+        let mut neighbors = [(-1, 0, 0); 4];
+        if cy > 0 {
+            neighbors[0] = (top, cx, cy - 1);
         }
-        if bottom < width * height {
-            neighbors[1] = bottom;
+        if cy < height - 1 {
+            neighbors[1] = (bottom, cx, cy + 1);
         }
-        if right % width != point % width {
-            neighbors[2] = right;
+        if cx < width - 1 {
+            neighbors[2] = (right, cx + 1, cy);
         }
-        if left % width != point % width {
-            neighbors[3] = left;
+        if cx > 0 {
+            neighbors[3] = (left, cx - 1, cy);
         }
 
         //trace!("Got neighbors for {}: {:?}", point, neighbors);
@@ -377,8 +380,15 @@ impl PathFinder {
 
     #[inline]
     fn dist_squared(&self, start: i32) -> i32 {
-        let s_x = (start % self.width) as f32 + self.parent_w_over2;
-        let s_y = (start / self.width) as f32 + self.parent_h_over2;
+        let s_x = start % self.width;
+        let s_y = start / self.width;
+        self.dist_squared_coords(s_x, s_y)
+    }
+
+    #[inline]
+    fn dist_squared_coords(&self, start_x: i32, start_y: i32) -> i32 {
+        let s_x = start_x as f32 + self.parent_w_over2;
+        let s_y = start_y as f32 + self.parent_h_over2;
 
         // closest distance from s_x, s_y to axis aligned dest
         // rect
@@ -393,5 +403,67 @@ impl PathFinder {
         }
 
         (dx * dx + dy * dy) as i32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+    use std::time::Instant;
+
+    struct TestChecker {
+        width: i32,
+        height: i32,
+        obstacles: HashSet<i32>,
+    }
+
+    impl LocationChecker for TestChecker {
+        fn passable(&self, x: i32, y: i32) -> bool {
+            if x < 0 || x >= self.width || y < 0 || y >= self.height {
+                return false;
+            }
+            !self.obstacles.contains(&(x + y * self.width))
+        }
+    }
+
+    #[test]
+    fn benchmark_pathfinding() {
+        let width = 100;
+        let height = 100;
+        let mut finder = PathFinder::new(width, height);
+        let mut obstacles = HashSet::new();
+
+        // Create a maze-like structure
+        for x in 0..width {
+            if x % 2 == 1 {
+                for y in 0..(height - 10) {
+                     obstacles.insert(x + y * width);
+                }
+            } else {
+                 for y in 10..height {
+                     obstacles.insert(x + y * width);
+                }
+            }
+        }
+
+        let checker = TestChecker {
+            width,
+            height,
+            obstacles,
+        };
+
+        let dest = Destination::with_defaults((width - 1) as f32, (height - 1) as f32);
+
+        // Warmup
+        finder.find(&checker, 0, 0, dest);
+
+        let start = Instant::now();
+        let iterations = 100;
+        for _ in 0..iterations {
+            finder.find(&checker, 0, 0, dest);
+        }
+        let duration = start.elapsed();
+        // println!("Pathfinding {} iterations took {:?}", iterations, duration);
     }
 }
