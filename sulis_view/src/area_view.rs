@@ -378,9 +378,19 @@ impl AreaView {
 
         let mgr = GameState::turn_manager();
         let mgr = mgr.borrow();
+
+        // We need to keep the Rcs alive so we can borrow them
+        let mut entity_rcs = Vec::new();
+        // Hold the RefMuts here so they live as long as to_draw needs them
+        // This must be declared AFTER entity_rcs so it is dropped BEFORE entity_rcs
+        let mut entity_guards = Vec::new();
+
         for index in state.entity_iter() {
-            let entity = mgr.entity(*index);
-            let mut entity = entity.borrow_mut();
+            entity_rcs.push(mgr.entity(*index));
+        }
+
+        for entity_rc in entity_rcs.iter() {
+            let mut entity = entity_rc.borrow_mut();
             if !entity
                 .location_points()
                 .any(|p| state.is_pc_visible(p.x, p.y))
@@ -389,10 +399,11 @@ impl AreaView {
             }
 
             entity.cache(renderer, &mut self.entity_texture_cache);
+            entity_guards.push(entity);
+        }
 
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
-
-            to_draw.push(entity);
+        for entity in entity_guards.iter() {
+            to_draw.push(&**entity);
         }
 
         to_draw.sort_by(|a, b| {
