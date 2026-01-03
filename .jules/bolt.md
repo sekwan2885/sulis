@@ -1,0 +1,3 @@
+## 2024-05-23 - [Grid Logic & Pathfinding Optimization]
+**Learning:** Legacy grid code often contains subtle boundary bugs (e.g., `top > 0` vs `top >= 0` for row 0) or implicit wrapping behavior (`x % width` checks) that are exposed when strictly testing or optimizing. In `PathFinder`, replacing `HashMap`/`HashSet` with `Vec` revealed these logical issues while providing a 3x speedup.
+**Action:** When optimizing grid algorithms, verify boundary conditions (`x=0`, `y=0`, `x=w-1`, `y=h-1`) explicitly with tests, as performance refactors often strip away layers of abstraction that might have hidden (or relied on) these bugs.
