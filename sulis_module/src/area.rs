@@ -739,3 +739,6 @@ pub fn create_prop(builder: &PropDataBuilder) -> Result<PropData, Error> {
         hover_text: builder.hover_text.clone(),
     })
 }
+
+#[cfg(test)]
+mod path_finder_test;
