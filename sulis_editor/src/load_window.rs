@@ -54,6 +54,7 @@ impl WidgetKind for LoadWindow {
 
     fn on_add(&mut self, _widget: &Rc<RefCell<Widget>>) -> Vec<Rc<RefCell<Widget>>> {
         let close = Widget::with_theme(Button::empty(), "close");
+        Widget::kind_mut::<Button>(&close).set_tooltip("Close");
         close
             .borrow_mut()
             .state
@@ -63,6 +64,7 @@ impl WidgetKind for LoadWindow {
             })));
 
         let load = Widget::with_theme(Button::empty(), "load_button");
+        Widget::kind_mut::<Button>(&load).set_tooltip("Load Area");
         load.borrow_mut().state.set_enabled(false);
 
         let campaigns_dir = Config::resources_config().campaigns_directory;
