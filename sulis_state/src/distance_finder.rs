@@ -84,7 +84,7 @@ pub fn center<T: Locatable>(target: &T) -> (f32, f32) {
     (x + w / 2.0, y + h / 2.0)
 }
 
-pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
+pub fn dist_sq(parent: &impl Locatable, target: &impl Locatable) -> f32 {
     let (cx, cy) = center(parent);
 
     let (tx, ty) = center(target);
@@ -103,11 +103,16 @@ pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
         dy = 0.0;
     }
 
-    dx.hypot(dy)
+    dx * dx + dy * dy
+}
+
+pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
+    dist_sq(parent, target).sqrt()
 }
 
 pub fn is_within(parent: &impl Locatable, target: &impl Locatable, max_dist: f32) -> bool {
-    dist(parent, target) <= max_dist
+    // Optimization: avoid sqrt by comparing squared distances
+    dist_sq(parent, target) <= (max_dist * max_dist)
 }
 
 pub fn is_within_attack_dist<T: Locatable>(parent: &EntityState, target: &T) -> bool {
@@ -148,4 +153,43 @@ pub fn can_attack(attacker: &EntityState, defender: &EntityState) -> bool {
     }
 
     is_within_attack_dist(a, d)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MockLocatable {
+        pos: (f32, f32),
+        size: (f32, f32),
+    }
+
+    impl Locatable for MockLocatable {
+        fn pos(&self) -> (f32, f32) {
+            self.pos
+        }
+        fn size(&self) -> (f32, f32) {
+            self.size
+        }
+    }
+
+    #[test]
+    fn test_is_within_basic() {
+        let parent = MockLocatable { pos: (0.0, 0.0), size: (1.0, 1.0) };
+        let target = MockLocatable { pos: (10.0, 10.0), size: (1.0, 1.0) };
+        // distance: cx=0.5, cy=0.5, tx=10.5, ty=10.5. size=1.0.
+        // dx = (0.5 - 10.5).abs() - 0.5 = 10.0 - 0.5 = 9.5
+        // dy = (0.5 - 10.5).abs() - 0.5 = 10.0 - 0.5 = 9.5
+        // dist = sqrt(9.5^2 + 9.5^2) = sqrt(90.25 + 90.25) = sqrt(180.5) = 13.435...
+
+        assert!(is_within(&parent, &target, 14.0));
+        assert!(!is_within(&parent, &target, 13.0));
+    }
+
+    #[test]
+    fn test_is_within_overlapping() {
+        let parent = MockLocatable { pos: (0.0, 0.0), size: (1.0, 1.0) };
+        let target = MockLocatable { pos: (0.0, 0.0), size: (1.0, 1.0) };
+        // Overlapping, distance should be 0.
+        assert!(is_within(&parent, &target, 0.1));
+    }
 }
