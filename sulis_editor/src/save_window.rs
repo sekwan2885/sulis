@@ -16,11 +16,12 @@
 
 use std::any::Any;
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 
 use sulis_core::config::Config;
 use sulis_core::ui::{Callback, Widget, WidgetKind};
-use sulis_core::widgets::{Button, InputField, Label, Spinner};
+use sulis_core::widgets::{Button, ConfirmationWindow, InputField, Label, Spinner};
 use sulis_module::area::{LocationKind, OnRest};
 
 use crate::AreaEditor;
@@ -71,8 +72,34 @@ impl WidgetKind for SaveWindow {
                     Config::resources_config().campaigns_directory,
                     Config::editor_config().module
                 );
-                area_editor_kind_ref.borrow().model.save(&filename_prefix);
-                parent.borrow_mut().mark_for_removal();
+                let filename = area_editor_kind_ref.borrow().model.filename().to_string();
+                let full_path = format!("{}{}.yml", filename_prefix, filename);
+
+                let area_editor_ref = Rc::clone(&area_editor_kind_ref);
+                let parent_ref = Rc::clone(&parent);
+
+                let perform_save = move || {
+                    area_editor_ref.borrow().model.save(&filename_prefix);
+                    parent_ref.borrow_mut().mark_for_removal();
+                };
+
+                if Path::new(&full_path).exists() {
+                    let root = Widget::get_root(widget);
+                    let confirm = Widget::with_defaults(ConfirmationWindow::new(Callback::with(
+                        Box::new(perform_save),
+                    )));
+                    confirm.borrow_mut().state.set_modal(true);
+
+                    let kind = Widget::kind_mut::<ConfirmationWindow>(&confirm);
+                    kind.title()
+                        .borrow_mut()
+                        .state
+                        .set_text_content("File already exists. Overwrite?".to_string());
+
+                    Widget::add_child_to(&root, confirm);
+                } else {
+                    perform_save();
+                }
             })));
 
         let content = Widget::empty("content");
