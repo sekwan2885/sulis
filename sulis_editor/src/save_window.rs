@@ -52,6 +52,7 @@ impl WidgetKind for SaveWindow {
 
     fn on_add(&mut self, _widget: &Rc<RefCell<Widget>>) -> Vec<Rc<RefCell<Widget>>> {
         let close = Widget::with_theme(Button::empty(), "close");
+        Widget::kind_mut::<Button>(&close).set_tooltip("Close Window");
         close
             .borrow_mut()
             .state
@@ -61,6 +62,7 @@ impl WidgetKind for SaveWindow {
             })));
 
         let save = Widget::with_theme(Button::empty(), "save_button");
+        Widget::kind_mut::<Button>(&save).set_tooltip("Save Area");
         let area_editor_kind_ref = Rc::clone(&self.area_editor);
         save.borrow_mut()
             .state
