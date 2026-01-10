@@ -56,6 +56,10 @@ impl Button {
             tooltip: String::new(),
         }))
     }
+
+    pub fn set_tooltip(&mut self, text: &str) {
+        self.tooltip = text.to_string();
+    }
 }
 
 impl WidgetKind for Button {
