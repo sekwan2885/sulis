@@ -1,0 +1,4 @@
+## 2024-05-22 - [Grid Neighbor Logic]
+**Learning:** `PathFinder::get_neighbors` has logic errors. `top > 0` misses the 0th row (should be `>= 0`). Modulo checks are correct for `right` and `left` but `right % width` checks against `point % width` which is strange if `right` wraps. Wait, `right = point + 1`. If `point` is at `width - 1`, `right` is `width`. `width % width` is 0. `width - 1 % width` is `width - 1`. They are different. So `right` check seems ok to prevent wrapping? No, if `point` is `width-1` (end of row 0), `right` is `width` (start of row 1). `width % width` is 0. `width-1 % width` is `width-1`. So they are different, so it adds `right`. This means it allows wrapping from right edge to left edge of next row. That is WRONG for a grid.
+
+**Action:** Fix neighbor logic to explicitly check x/y coordinates or strict bounds, preventing wrapping.
