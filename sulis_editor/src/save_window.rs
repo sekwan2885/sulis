@@ -82,6 +82,7 @@ impl WidgetKind for SaveWindow {
             Widget::add_child_to(&id_box, Widget::with_defaults(Label::empty()));
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.id()));
+            Widget::kind_mut::<InputField>(&field).set_tooltip("Unique identifier for this area");
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
@@ -104,6 +105,7 @@ impl WidgetKind for SaveWindow {
             Widget::add_child_to(&name_box, Widget::with_defaults(Label::empty()));
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.name()));
+            Widget::kind_mut::<InputField>(&field).set_tooltip("Display name shown to the player");
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
@@ -128,6 +130,7 @@ impl WidgetKind for SaveWindow {
             Widget::add_child_to(&filename_box, Widget::with_defaults(Label::empty()));
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.filename()));
+            Widget::kind_mut::<InputField>(&field).set_tooltip("Filename for the area file (without extension)");
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
@@ -268,6 +271,7 @@ impl WidgetKind for SaveWindow {
             let model = &self.area_editor.borrow().model;
             let loc = model.world_map_location.as_deref().unwrap_or_default();
             let field = Widget::with_defaults(InputField::new(loc));
+            Widget::kind_mut::<InputField>(&field).set_tooltip("Coordinates on the world map (optional)");
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
