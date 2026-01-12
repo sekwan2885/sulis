@@ -378,9 +378,18 @@ impl AreaView {
 
         let mgr = GameState::turn_manager();
         let mgr = mgr.borrow();
+
+        // Security improvement: Removed unsafe transmute to 'static.
+        // We use vectors to extend the lifetimes of the Rcs and RefMuts to the end of the function scope.
+        let mut entity_rcs = Vec::new();
+        let mut entity_guards = Vec::new();
+
         for index in state.entity_iter() {
-            let entity = mgr.entity(*index);
-            let mut entity = entity.borrow_mut();
+            entity_rcs.push(mgr.entity(*index));
+        }
+
+        for entity_rc in &entity_rcs {
+            let mut entity = entity_rc.borrow_mut();
             if !entity
                 .location_points()
                 .any(|p| state.is_pc_visible(p.x, p.y))
@@ -389,10 +398,11 @@ impl AreaView {
             }
 
             entity.cache(renderer, &mut self.entity_texture_cache);
+            entity_guards.push(entity);
+        }
 
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
-
-            to_draw.push(entity);
+        for entity in &entity_guards {
+             to_draw.push(&**entity);
         }
 
         to_draw.sort_by(|a, b| {
