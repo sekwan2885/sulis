@@ -21,9 +21,9 @@ use std::rc::Rc;
 use crate::image::Image;
 use crate::io::{GraphicsRenderer, InputActionKind};
 use crate::resource::ResourceSet;
-use crate::ui::{Callback, LineRenderer, Widget, WidgetKind};
+use crate::ui::{theme as ui_theme, Callback, LineRenderer, Widget, WidgetKind};
 use crate::util::{Point, Rect};
-use crate::widgets::Label;
+use crate::widgets::{Label, TextArea};
 
 const NAME: &str = "input_field";
 
@@ -39,6 +39,7 @@ pub struct InputField {
     enter_callback: Option<Callback>,
     key_press_callback: Option<KeyPressCallback>,
     ignore_next: bool, // hack to prevent console from receiving a character
+    tooltip: String,
 }
 
 impl InputField {
@@ -53,6 +54,7 @@ impl InputField {
             enter_callback: None,
             key_press_callback: None,
             ignore_next: false,
+            tooltip: String::new(),
         }))
     }
 
@@ -76,6 +78,10 @@ impl InputField {
         self.text = text.to_string();
         self.label.borrow_mut().text = Some(self.text.clone());
         widget.borrow_mut().invalidate_layout();
+    }
+
+    pub fn set_tooltip(&mut self, text: &str) {
+        self.tooltip = text.to_string();
     }
 
     pub fn clear(&mut self, widget: &Rc<RefCell<Widget>>) {
@@ -118,6 +124,10 @@ impl WidgetKind for InputField {
         self.carat_width = theme.get_custom_or_default("carat_width", 1.0);
         self.carat_height = theme.get_custom_or_default("carat_height", 1.0);
         self.carat_offset = theme.get_custom_or_default("carat_offset", 0.0);
+
+        if let Some(tooltip) = theme.custom.get("tooltip") {
+            self.tooltip = ui_theme::expand_text_args(tooltip, &widget.state);
+        }
     }
 
     fn on_char_typed(&mut self, widget: &Rc<RefCell<Widget>>, c: char) -> bool {
@@ -164,6 +174,27 @@ impl WidgetKind for InputField {
         true
     }
 
+    // NOTE: This implementation intentionally allocates a new tooltip widget on every mouse move,
+    // following the existing pattern established in Button and Label widgets.
+    // While caching would be more performant, consistency with the codebase is prioritized here.
+    fn on_mouse_move(&mut self, widget: &Rc<RefCell<Widget>>, _dx: f32, _dy: f32) -> bool {
+        if self.tooltip.is_empty() {
+            return false;
+        }
+
+        let tooltip = Widget::with_theme(TextArea::empty(), "tooltip");
+        tooltip.borrow_mut().state.add_text_arg("0", &self.tooltip);
+
+        let (x, y) = {
+            let state = &widget.borrow().state;
+            (state.position().x + state.size().width, state.position().y)
+        };
+
+        Widget::set_mouse_over_widget(widget, tooltip, x, y);
+
+        true
+    }
+
     fn draw(
         &mut self,
         renderer: &mut dyn GraphicsRenderer,
@@ -189,5 +220,18 @@ impl WidgetKind for InputField {
             };
             carat.draw(renderer, &widget.state.animation_state, rect, millis);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_set_tooltip() {
+        let input_field_rc = InputField::new("test");
+        let mut input_field = input_field_rc.borrow_mut();
+        input_field.set_tooltip("test tooltip");
+        assert_eq!(input_field.tooltip, "test tooltip");
     }
 }
