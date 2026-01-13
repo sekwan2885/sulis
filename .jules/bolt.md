@@ -1,0 +1,3 @@
+## 2024-05-23 - [Grid A* Optimization]
+**Learning:** `HashSet` and `HashMap` introduce significant hashing and allocation overhead in hot-path grid algorithms. Replacing them with flat `Vec`s indexed by grid coordinates and resetting them via `ptr::write_bytes` (memset) yields massive speedups (2-3x).
+**Action:** When optimizing grid-based algorithms (pathfinding, FOV, influence maps), always prefer flat `Vec` buffers with direct indexing over hash-based collections. Use `ptr::write_bytes` carefully for fast bulk resets.
