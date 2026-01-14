@@ -84,7 +84,7 @@ pub fn center<T: Locatable>(target: &T) -> (f32, f32) {
     (x + w / 2.0, y + h / 2.0)
 }
 
-pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
+pub fn dist_sq(parent: &impl Locatable, target: &impl Locatable) -> f32 {
     let (cx, cy) = center(parent);
 
     let (tx, ty) = center(target);
@@ -103,11 +103,18 @@ pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
         dy = 0.0;
     }
 
-    dx.hypot(dy)
+    dx * dx + dy * dy
+}
+
+pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
+    dist_sq(parent, target).sqrt()
 }
 
 pub fn is_within(parent: &impl Locatable, target: &impl Locatable, max_dist: f32) -> bool {
-    dist(parent, target) <= max_dist
+    if max_dist < 0.0 {
+        return false;
+    }
+    dist_sq(parent, target) <= max_dist * max_dist
 }
 
 pub fn is_within_attack_dist<T: Locatable>(parent: &EntityState, target: &T) -> bool {
