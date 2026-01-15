@@ -44,7 +44,7 @@ pub use self::change_listener::ChangeListenerList;
 
 mod distance_finder;
 pub use self::distance_finder::{
-    can_attack, center, center_i32, dist, is_threat, is_within, is_within_attack_dist,
+    can_attack, center, center_i32, dist, dist_sq, is_threat, is_within, is_within_attack_dist,
     is_within_touch_dist, Locatable,
 };
 

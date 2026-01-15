@@ -84,7 +84,7 @@ pub fn center<T: Locatable>(target: &T) -> (f32, f32) {
     (x + w / 2.0, y + h / 2.0)
 }
 
-pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
+pub fn dist_sq(parent: &impl Locatable, target: &impl Locatable) -> f32 {
     let (cx, cy) = center(parent);
 
     let (tx, ty) = center(target);
@@ -103,11 +103,18 @@ pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
         dy = 0.0;
     }
 
-    dx.hypot(dy)
+    dx * dx + dy * dy
+}
+
+pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
+    dist_sq(parent, target).sqrt()
 }
 
 pub fn is_within(parent: &impl Locatable, target: &impl Locatable, max_dist: f32) -> bool {
-    dist(parent, target) <= max_dist
+    if max_dist < 0.0 {
+        return false;
+    }
+    dist_sq(parent, target) <= max_dist * max_dist
 }
 
 pub fn is_within_attack_dist<T: Locatable>(parent: &EntityState, target: &T) -> bool {
@@ -148,4 +155,46 @@ pub fn can_attack(attacker: &EntityState, defender: &EntityState) -> bool {
     }
 
     is_within_attack_dist(a, d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MockLocatable {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+    }
+
+    impl Locatable for MockLocatable {
+        fn size(&self) -> (f32, f32) {
+            (self.w, self.h)
+        }
+        fn pos(&self) -> (f32, f32) {
+            (self.x, self.y)
+        }
+    }
+
+    #[test]
+    fn test_is_within() {
+        let parent = MockLocatable { x: 0.0, y: 0.0, w: 2.0, h: 2.0 };
+        // Center is at 1.0, 1.0
+
+        let target = MockLocatable { x: 4.0, y: 1.0, w: 2.0, h: 2.0 };
+        // Center is at 5.0, 2.0
+
+        // dist:
+        // dx = |1 - 5| - 2/2 = 4 - 1 = 3
+        // dy = |1 - 2| - 2/2 = 1 - 1 = 0
+        // dist = hypot(3, 0) = 3
+
+        assert_eq!(dist(&parent, &target), 3.0);
+        assert_eq!(dist_sq(&parent, &target), 9.0);
+
+        assert!(is_within(&parent, &target, 3.0));
+        assert!(is_within(&parent, &target, 3.1));
+        assert!(!is_within(&parent, &target, 2.9));
+    }
 }
