@@ -21,6 +21,7 @@ use std::rc::Rc;
 use crate::image::Image;
 use crate::io::{GraphicsRenderer, InputActionKind};
 use crate::resource::ResourceSet;
+use crate::ui::color::GRAY;
 use crate::ui::{Callback, LineRenderer, Widget, WidgetKind};
 use crate::util::{Point, Rect};
 use crate::widgets::Label;
@@ -39,6 +40,7 @@ pub struct InputField {
     enter_callback: Option<Callback>,
     key_press_callback: Option<KeyPressCallback>,
     ignore_next: bool, // hack to prevent console from receiving a character
+    placeholder: Option<String>,
 }
 
 impl InputField {
@@ -53,7 +55,12 @@ impl InputField {
             enter_callback: None,
             key_press_callback: None,
             ignore_next: false,
+            placeholder: None,
         }))
+    }
+
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = Some(text.to_string());
     }
 
     pub fn set_ignore_next(&mut self) {
@@ -101,10 +108,24 @@ impl WidgetKind for InputField {
     }
 
     fn layout(&mut self, widget: &mut Widget) {
-        if let Some(ref text) = self.label.borrow().text {
+        let show_placeholder =
+            self.text.is_empty() && !widget.state.has_keyboard_focus() && self.placeholder.is_some();
+
+        if show_placeholder {
+            widget
+                .state
+                .add_text_arg("0", self.placeholder.as_ref().unwrap());
+        } else {
+            let label = self.label.borrow();
+            let text = label.text.as_deref().unwrap_or("");
             widget.state.add_text_arg("0", text);
         }
+
         widget.do_base_layout();
+
+        if show_placeholder {
+            widget.state.text_params.color = GRAY;
+        }
 
         if let Some(ref font) = widget.state.font {
             widget.state.text_renderer = Some(Box::new(LineRenderer::new(font)));
@@ -189,5 +210,22 @@ impl WidgetKind for InputField {
             };
             carat.draw(renderer, &widget.state.animation_state, rect, millis);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_set_placeholder() {
+        let field_rc = InputField::new("");
+        let mut field = field_rc.borrow_mut();
+
+        assert!(field.placeholder.is_none());
+
+        field.set_placeholder("Type here...");
+
+        assert_eq!(field.placeholder.as_deref(), Some("Type here..."));
     }
 }
