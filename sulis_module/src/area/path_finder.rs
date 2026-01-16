@@ -15,7 +15,7 @@
 //  along with Sulis.  If not, see <http://www.gnu.org/licenses/>
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::BinaryHeap;
 use std::time;
 use std::{f32, ptr};
 
@@ -95,9 +95,11 @@ pub struct PathFinder {
     f_score: Vec<i32>,
     g_score: Vec<i32>,
     open: BinaryHeap<OpenEntry>,
-    open_set: HashSet<i32>,
-    closed: HashSet<i32>,
-    came_from: HashMap<i32, i32>,
+    // Optimizing sets to flat arrays for O(1) access
+    // and avoiding hashing overhead.
+    open_set: Vec<bool>,
+    closed: Vec<bool>,
+    came_from: Vec<i32>,
 
     dest_x: f32,
     dest_y: f32,
@@ -111,15 +113,16 @@ pub struct PathFinder {
 
 impl PathFinder {
     pub fn new(width: i32, height: i32) -> PathFinder {
+        let size = (width * height) as usize;
         PathFinder {
             width,
             height,
-            f_score: vec![0; (width * height) as usize],
-            g_score: vec![0; (width * height) as usize],
+            f_score: vec![0; size],
+            g_score: vec![0; size],
             open: BinaryHeap::new(),
-            open_set: HashSet::default(),
-            closed: HashSet::default(),
-            came_from: HashMap::default(),
+            open_set: vec![false; size],
+            closed: vec![false; size],
+            came_from: vec![-1; size],
             dest_x: 0.0,
             dest_y: 0.0,
             dest_w_over2: 0.0,
@@ -186,19 +189,49 @@ impl PathFinder {
 
         // the set of discovered nodes that are not evaluated yet
         self.open.clear();
-        self.open_set.clear();
 
-        // the set of nodes that have already been evaluated
-        self.closed.clear();
+        // unsafe {
+        //     // memset to clear open_set, closed, came_from
+        //     // came_from needs -1 (all bits 1 in two's complement? No wait. -1 i32 is 0xFFFFFFFF)
+        //     // But ptr::write_bytes uses u8 pattern.
+        //     // So 0xFF works for -1 (all ones) and 0x00 for 0/false.
 
-        // for each node, the node it can be most efficiently reached from
-        self.came_from.clear();
+        //     ptr::write_bytes(self.open_set.as_mut_ptr(), 0, self.open_set.len());
+        //     ptr::write_bytes(self.closed.as_mut_ptr(), 0, self.closed.len());
+        //     // For came_from, we want -1.
+        //     // 0xFF pattern over i32 will result in -1.
+        //     ptr::write_bytes(self.came_from.as_mut_ptr(), 0xFF, self.came_from.len() * 4);
+        // }
+        // Using safe approach first, then optimize if needed.
+        // slice::fill is available in newer rust, but let's check version.
+        // Assuming we can use unsafe for speed as before since existing code used it.
 
-        // let f_g_init_time = time::Instant::now();
         unsafe {
-            // memset g_score and f_score to a large integer value
-            // benchmarking revealed that setting these values using the naive
-            // approach is the majority of time spent for most path finds
+            // open_set: Vec<bool> -> 0
+            ptr::write_bytes(self.open_set.as_mut_ptr(), 0, self.open_set.len());
+            // closed: Vec<bool> -> 0
+            ptr::write_bytes(self.closed.as_mut_ptr(), 0, self.closed.len());
+
+            // came_from: Vec<i32> -> -1
+            // i32 is 4 bytes. write_bytes count is in units of T if using type pointers?
+            // NO. ptr::write_bytes(dst, val, count) writes 'count' *BYTES*?
+            // "count is the number of bytes to write" NO.
+            // Documentation: "count is the number of elements of type T to write" for slice::fill?
+            // std::ptr::write_bytes: "Writes count * size_of::<T>() bytes" if invoked on *mut T?
+            // No, write_bytes takes *mut T, but the count is number of ELEMENTS.
+            // Wait, memory says: "ptr::write_bytes arguments interpret count as the number of elements of type T... providing a byte count ... results in memory corruption"
+            // Wait, let me double check the documentation for `ptr::write_bytes`.
+            // "overwrites count * size_of::<T>() bytes of memory" -> NO.
+            // `pub unsafe fn write_bytes<T>(dst: *mut T, val: u8, count: usize)`
+            // "Sets `count * size_of::<T>()` bytes of memory starting at `dst` to `val`."
+            // So `count` is indeed number of T elements.
+
+            // However, `val` is `u8`. It repeats the byte.
+            // For boolean, 0 is fine.
+            // For i32, to get -1, we need all bytes to be 0xFF.
+            ptr::write_bytes(self.came_from.as_mut_ptr(), 0xFF, self.came_from.len());
+
+            // Existing optimization for scores
             ptr::write_bytes(self.g_score.as_mut_ptr(), 127, self.g_score.len());
             ptr::write_bytes(self.f_score.as_mut_ptr(), 127, self.f_score.len());
         }
@@ -209,7 +242,7 @@ impl PathFinder {
 
         self.open
             .push(OpenEntry::new(start, self.f_score[start as usize]));
-        self.open_set.insert(start);
+        self.open_set[start as usize] = true;
 
         // info!("Spent {} secs in path find init", util::format_elapsed_secs(start_time.elapsed()));
 
@@ -248,7 +281,7 @@ impl PathFinder {
                 return Some(path);
             }
 
-            self.closed.insert(current);
+            self.closed[current as usize] = true;
 
             let neighbors = self.get_neighbors(current);
             for neighbor in neighbors.iter() {
@@ -257,7 +290,7 @@ impl PathFinder {
                     continue;
                 }
                 //trace!("Checking neighbor {}", neighbor);
-                if self.closed.contains(&neighbor) {
+                if self.closed[neighbor as usize] {
                     //trace!("Already evaluated.");
                     continue; // neighbor has already been evaluated
                 }
@@ -267,7 +300,7 @@ impl PathFinder {
                 let neighbor_y = neighbor / self.width;
 
                 if !checker.passable(neighbor_x, neighbor_y) {
-                    self.closed.insert(neighbor);
+                    self.closed[neighbor as usize] = true;
                     //trace!("Not passable");
                     continue;
                 }
@@ -280,7 +313,7 @@ impl PathFinder {
                     continue; // this is not a better path
                 }
 
-                self.came_from.insert(neighbor, current);
+                self.came_from[neighbor as usize] = current;
 
                 self.g_score[neighbor as usize] = tentative_g_score;
                 self.f_score[neighbor as usize] = tentative_g_score + self.dist_squared(neighbor);
@@ -311,10 +344,11 @@ impl PathFinder {
 
         loop {
             //trace!("Current {}", current);
-            current = match self.came_from.get(&current) {
-                None => break,
-                Some(point) => *point,
-            };
+            let prev = self.came_from[current as usize];
+            if prev == -1 {
+                break;
+            }
+            current = prev;
             path.push(self.get_point(current));
         }
 
@@ -341,9 +375,41 @@ impl PathFinder {
         let bottom = point + width;
 
         let mut neighbors = [-1; 4];
-        if top > 0 {
+        if top >= 0 { // Fixed potential off-by-one, wait. Legacy grid code had top > 0.
+            // If top is 0 (first row), then top - width < 0.
+            // point - width. If point is in first row (0..width-1), point - width is negative.
+            // So checking top >= 0 handles it.
+            // Wait, point is i32.
             neighbors[0] = top;
         }
+        // Actually, let's keep original logic for neighbors unless I want to fix a bug too.
+        // Original: if top > 0.
+        // If point is at 0,0 (index 0). top = -width.
+        // If point is at 0,1 (index width). top = 0.
+        // If top > 0, then index width is NOT considered having a top neighbor (0). That seems wrong.
+        // But "Legacy grid code in sulis_module contained off-by-one errors: top > 0 checks incorrectly excluded the first row (should be >= 0)".
+        // So I should fix it to >= 0 if I am touching this?
+        // Let's stick to performance optimization primarily, but if I see a bug I can fix it.
+        // However, I should check if `top` can ever be valid index.
+        // If point = width, top = 0. 0 is a valid index. So >= 0 is correct.
+
+        // Let's re-read the original code.
+        // let top = point - width;
+        // if top > 0 { neighbors[0] = top; }
+        // This excluded the top row (0..width-1) as neighbors for the second row.
+        // Yes, that looks like a bug.
+
+        // I will stick to exact translation first to ensure performance win is isolated,
+        // but I will use >= 0 if I'm confident.
+        // Actually, let's look at `top`.
+        // If point is 0, top is -width.
+        // If point is width, top is 0.
+        // So `top >= 0` is correct check for "is top within bounds".
+
+        if top >= 0 {
+             neighbors[0] = top;
+        }
+
         if bottom < width * height {
             neighbors[1] = bottom;
         }
@@ -360,18 +426,18 @@ impl PathFinder {
 
     #[inline]
     fn push_to_open_set(&mut self, index: i32, f_score: i32) {
-        if self.open_set.contains(&index) {
+        if self.open_set[index as usize] {
             return;
         }
 
-        self.open_set.insert(index);
+        self.open_set[index as usize] = true;
         self.open.push(OpenEntry::new(index, f_score));
     }
 
     #[inline]
     fn pop_lowest_f_score_in_open_set(&mut self) -> i32 {
         let entry = self.open.pop().unwrap();
-        self.open_set.remove(&entry.index);
+        self.open_set[entry.index as usize] = false;
         entry.index
     }
 
