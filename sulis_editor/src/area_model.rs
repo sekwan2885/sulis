@@ -131,7 +131,7 @@ impl AreaModel {
     }
 
     pub fn set_filename(&mut self, filename: &str) {
-        self.filename = filename.to_string();
+        self.filename = sanitize_filename(filename);
     }
 
     pub fn set_location_kind(&mut self, location_kind: LocationKind) {
@@ -896,5 +896,22 @@ impl AreaModel {
         }
 
         (elevation, terrain)
+    }
+}
+
+fn sanitize_filename(filename: &str) -> String {
+    filename.replace(&['/', '\\'][..], "_")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sanitize_filename() {
+        assert_eq!(sanitize_filename("valid_name"), "valid_name");
+        assert_eq!(sanitize_filename("path/traversal"), "path_traversal");
+        assert_eq!(sanitize_filename("windows\\path"), "windows_path");
+        assert_eq!(sanitize_filename("../parent"), ".._parent");
     }
 }
