@@ -17,7 +17,6 @@
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 use std::cmp::{self, Ordering};
-use std::mem;
 use std::rc::Rc;
 use std::time;
 
@@ -370,29 +369,43 @@ impl AreaView {
         millis: u32,
     ) {
         // let start_time = time::Instant::now();
+
+        // 1. Identify visible entities and cache them
+        let mut visible_entities = Vec::new();
+        let mgr = GameState::turn_manager();
+        let mgr = mgr.borrow();
+        for index in state.entity_iter() {
+            let entity = mgr.entity(*index);
+            // Use short-lived borrow for check
+            let is_visible = entity
+                .borrow()
+                .location_points()
+                .any(|p| state.is_pc_visible(p.x, p.y));
+
+            if is_visible {
+                // Use short-lived mut borrow for cache
+                entity
+                    .borrow_mut()
+                    .cache(renderer, &mut self.entity_texture_cache);
+                visible_entities.push(entity);
+            }
+        }
+
+        // 2. Acquire locks
+        let mut guards = Vec::with_capacity(visible_entities.len());
+        for entity in &visible_entities {
+            guards.push(entity.borrow_mut());
+        }
+
+        // 3. Create draw list
         let mut to_draw: Vec<&dyn AreaDrawable> = Vec::new();
 
         for prop_state in state.props().iter() {
             to_draw.push(prop_state);
         }
 
-        let mgr = GameState::turn_manager();
-        let mgr = mgr.borrow();
-        for index in state.entity_iter() {
-            let entity = mgr.entity(*index);
-            let mut entity = entity.borrow_mut();
-            if !entity
-                .location_points()
-                .any(|p| state.is_pc_visible(p.x, p.y))
-            {
-                continue;
-            }
-
-            entity.cache(renderer, &mut self.entity_texture_cache);
-
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
-
-            to_draw.push(entity);
+        for guard in &guards {
+            to_draw.push(&**guard);
         }
 
         to_draw.sort_by(|a, b| {
