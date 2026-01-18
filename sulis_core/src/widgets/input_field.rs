@@ -21,6 +21,7 @@ use std::rc::Rc;
 use crate::image::Image;
 use crate::io::{GraphicsRenderer, InputActionKind};
 use crate::resource::ResourceSet;
+use crate::ui::color::GRAY;
 use crate::ui::{Callback, LineRenderer, Widget, WidgetKind};
 use crate::util::{Point, Rect};
 use crate::widgets::Label;
@@ -31,6 +32,7 @@ type KeyPressCallback = Rc<dyn Fn(&Rc<RefCell<Widget>>, &mut InputField, InputAc
 
 pub struct InputField {
     pub text: String,
+    placeholder: Option<String>,
     label: Rc<RefCell<Label>>,
     carat: Option<Rc<dyn Image>>,
     carat_width: f32,
@@ -45,6 +47,7 @@ impl InputField {
     pub fn new(text: &str) -> Rc<RefCell<InputField>> {
         Rc::new(RefCell::new(InputField {
             text: text.to_string(),
+            placeholder: None,
             label: Label::new(text),
             carat: None,
             carat_width: 1.0,
@@ -54,6 +57,10 @@ impl InputField {
             key_press_callback: None,
             ignore_next: false,
         }))
+    }
+
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = Some(text.to_string());
     }
 
     pub fn set_ignore_next(&mut self) {
@@ -101,10 +108,20 @@ impl WidgetKind for InputField {
     }
 
     fn layout(&mut self, widget: &mut Widget) {
-        if let Some(ref text) = self.label.borrow().text {
+        let show_placeholder = self.text.is_empty() && self.placeholder.is_some();
+
+        if show_placeholder {
+            widget
+                .state
+                .add_text_arg("0", self.placeholder.as_ref().unwrap());
+        } else if let Some(ref text) = self.label.borrow().text {
             widget.state.add_text_arg("0", text);
         }
         widget.do_base_layout();
+
+        if show_placeholder {
+            widget.state.text_params.color = GRAY;
+        }
 
         if let Some(ref font) = widget.state.font {
             widget.state.text_renderer = Some(Box::new(LineRenderer::new(font)));
@@ -189,5 +206,20 @@ impl WidgetKind for InputField {
             };
             carat.draw(renderer, &widget.state.animation_state, rect, millis);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_input_field_structure() {
+        let input = InputField::new("initial");
+        assert_eq!(input.borrow().text, "initial");
+        assert!(input.borrow().placeholder.is_none());
+
+        input.borrow_mut().set_placeholder("holder");
+        assert_eq!(input.borrow().placeholder.as_deref(), Some("holder"));
     }
 }
