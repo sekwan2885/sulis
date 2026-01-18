@@ -17,7 +17,6 @@
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 use std::cmp::{self, Ordering};
-use std::mem;
 use std::rc::Rc;
 use std::time;
 
@@ -378,21 +377,28 @@ impl AreaView {
 
         let mgr = GameState::turn_manager();
         let mgr = mgr.borrow();
+
+        // We need to keep the Rcs alive so we can borrow them
+        let mut entities = Vec::new();
         for index in state.entity_iter() {
-            let entity = mgr.entity(*index);
-            let mut entity = entity.borrow_mut();
-            if !entity
+             entities.push(mgr.entity(*index));
+        }
+
+        let mut entity_guards = Vec::new();
+        for entity in entities.iter() {
+            let entity_guard = entity.borrow_mut();
+            if !entity_guard
                 .location_points()
                 .any(|p| state.is_pc_visible(p.x, p.y))
             {
                 continue;
             }
+            entity_guards.push(entity_guard);
+        }
 
+        for entity in entity_guards.iter_mut() {
             entity.cache(renderer, &mut self.entity_texture_cache);
-
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
-
-            to_draw.push(entity);
+            to_draw.push(&**entity);
         }
 
         to_draw.sort_by(|a, b| {
