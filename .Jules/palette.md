@@ -1,0 +1,3 @@
+## 2024-05-23 - [Programmatic Button Tooltips]
+**Learning:** The `Button` widget in `sulis_core` previously relied solely on theme configuration for tooltips, preventing dynamic updates (e.g., explaining disabled states). Adding a `set_tooltip` method and a `custom_tooltip` field that takes precedence in `layout` enables richer, context-aware user feedback.
+**Action:** When working with widgets in `sulis_core`, check if key properties are exposed programmatically. If not, consider adding a `custom_*` field that overrides the theme default in `layout`, allowing for greater flexibility without breaking existing theme-based behavior.
