@@ -32,6 +32,7 @@ pub struct Button {
     repeat_init_time: u32,
     repeat_time: u32,
     tooltip: String,
+    custom_tooltip: Option<String>,
 }
 
 impl Button {
@@ -43,6 +44,7 @@ impl Button {
             repeat_init_time: 0,
             repeat_time: 0,
             tooltip: String::new(),
+            custom_tooltip: None,
         }))
     }
 
@@ -54,7 +56,13 @@ impl Button {
             repeat_init_time: 0,
             repeat_time: 0,
             tooltip: String::new(),
+            custom_tooltip: None,
         }))
+    }
+
+    pub fn set_tooltip(&mut self, text: &str) {
+        self.custom_tooltip = Some(text.to_string());
+        self.tooltip = text.to_string();
     }
 }
 
@@ -101,7 +109,9 @@ impl WidgetKind for Button {
         let theme = &widget.theme;
         self.repeat_time = theme.get_custom_or_default("repeat_time", 0);
         self.repeat_init_time = theme.get_custom_or_default("repeat_init_time", 0);
-        if let Some(tooltip) = theme.custom.get("tooltip") {
+        if let Some(ref text) = self.custom_tooltip {
+            self.tooltip = text.clone();
+        } else if let Some(tooltip) = theme.custom.get("tooltip") {
             self.tooltip = theme::expand_text_args(tooltip, &widget.state);
         }
     }
@@ -151,5 +161,30 @@ impl WidgetKind for Button {
         self.mouse_pressed_time = None;
         self.last_repeat_time = None;
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_button_tooltip_behavior() {
+        let button_rc = Button::empty();
+        let mut button = button_rc.borrow_mut();
+
+        // Verify initial state
+        assert!(button.tooltip.is_empty(), "Tooltip should be empty initially");
+
+        // Verify programmatic tooltip setting
+        button.set_tooltip("Programmatic Tooltip");
+        assert_eq!(button.tooltip, "Programmatic Tooltip");
+        assert_eq!(button.custom_tooltip, Some("Programmatic Tooltip".to_string()));
+
+        // In a real scenario, layout() would be called. If custom_tooltip is set,
+        // it should persist even if theme has something (logic in layout needs to support this).
+        // Since we can't easily mock layout/theme here without more scaffolding,
+        // we rely on the implementation logic we just added:
+        // if let Some(ref text) = self.custom_tooltip { ... } else if let Some(tooltip) = theme.custom.get("tooltip") { ... }
     }
 }
