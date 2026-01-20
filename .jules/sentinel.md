@@ -1,0 +1,4 @@
+## 2025-01-20 - Unsafe Lifetime Extension via Transmute
+**Vulnerability:** A use-after-free vulnerability was found in `sulis_view` where `std::mem::transmute` was used to artificially extend the lifetime of `RefMut` guards obtained in a loop. The guards were dropped at the end of the loop iteration, but references to the underlying data were stored in a vector for later use, leading to dangling pointers.
+**Learning:** `unsafe` blocks often hide logic errors that the borrow checker would otherwise catch. In this case, the developer tried to bypass the lifetime restriction of `RefMut` without solving the ownership problem.
+**Prevention:** Avoid `unsafe` for lifetime manipulation. Use safe architectural patterns like collecting ownership (e.g., `Rc`s) in one pass and then creating borrows (guards) in a second pass where the guards can live long enough.
