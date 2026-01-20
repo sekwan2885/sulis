@@ -21,9 +21,9 @@ use std::rc::Rc;
 use crate::image::Image;
 use crate::io::{GraphicsRenderer, InputActionKind};
 use crate::resource::ResourceSet;
-use crate::ui::{Callback, LineRenderer, Widget, WidgetKind};
+use crate::ui::{self, Callback, LineRenderer, Widget, WidgetKind};
 use crate::util::{Point, Rect};
-use crate::widgets::Label;
+use crate::widgets::{Label, TextArea};
 
 const NAME: &str = "input_field";
 
@@ -39,6 +39,7 @@ pub struct InputField {
     enter_callback: Option<Callback>,
     key_press_callback: Option<KeyPressCallback>,
     ignore_next: bool, // hack to prevent console from receiving a character
+    tooltip: String,
 }
 
 impl InputField {
@@ -53,7 +54,12 @@ impl InputField {
             enter_callback: None,
             key_press_callback: None,
             ignore_next: false,
+            tooltip: String::new(),
         }))
+    }
+
+    pub fn set_tooltip(&mut self, tooltip: &str) {
+        self.tooltip = tooltip.to_string();
     }
 
     pub fn set_ignore_next(&mut self) {
@@ -118,6 +124,30 @@ impl WidgetKind for InputField {
         self.carat_width = theme.get_custom_or_default("carat_width", 1.0);
         self.carat_height = theme.get_custom_or_default("carat_height", 1.0);
         self.carat_offset = theme.get_custom_or_default("carat_offset", 0.0);
+
+        if let Some(tooltip) = theme.custom.get("tooltip") {
+            // Need to alias theme to avoid conflict with ui::theme
+            use crate::ui::theme as ui_theme;
+            self.tooltip = ui_theme::expand_text_args(tooltip, &widget.state);
+        }
+    }
+
+    fn on_mouse_move(&mut self, widget: &Rc<RefCell<Widget>>, _dx: f32, _dy: f32) -> bool {
+        if self.tooltip.is_empty() {
+            return false;
+        }
+
+        let tooltip = Widget::with_theme(TextArea::empty(), "tooltip");
+        tooltip.borrow_mut().state.add_text_arg("0", &self.tooltip);
+
+        let (x, y) = {
+            let state = &widget.borrow().state;
+            (state.position().x + state.size().width, state.position().y)
+        };
+
+        Widget::set_mouse_over_widget(widget, tooltip, x, y);
+
+        true
     }
 
     fn on_char_typed(&mut self, widget: &Rc<RefCell<Widget>>, c: char) -> bool {
