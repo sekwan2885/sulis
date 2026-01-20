@@ -17,7 +17,6 @@
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 use std::cmp::{self, Ordering};
-use std::mem;
 use std::rc::Rc;
 use std::time;
 
@@ -378,21 +377,36 @@ impl AreaView {
 
         let mgr = GameState::turn_manager();
         let mgr = mgr.borrow();
+
+        // Safe architectural pattern: Store cloned Rcs to keep RefCells alive
+        let mut visible_entities = Vec::new();
+
         for index in state.entity_iter() {
-            let entity = mgr.entity(*index);
-            let mut entity = entity.borrow_mut();
-            if !entity
-                .location_points()
-                .any(|p| state.is_pc_visible(p.x, p.y))
-            {
-                continue;
+            let entity_rc = mgr.entity(*index);
+            // Check visibility using a temporary borrow
+            let is_visible = {
+                let entity = entity_rc.borrow();
+                entity
+                    .location_points()
+                    .any(|p| state.is_pc_visible(p.x, p.y))
+            };
+
+            if is_visible {
+                visible_entities.push(entity_rc);
             }
+        }
 
+        // Store RefMut guards to keep the mutable borrow active during drawing
+        let mut entity_guards = Vec::with_capacity(visible_entities.len());
+
+        for entity_rc in &visible_entities {
+            let mut entity = entity_rc.borrow_mut();
             entity.cache(renderer, &mut self.entity_texture_cache);
+            entity_guards.push(entity);
+        }
 
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
-
-            to_draw.push(entity);
+        for guard in &entity_guards {
+            to_draw.push(&**guard);
         }
 
         to_draw.sort_by(|a, b| {
