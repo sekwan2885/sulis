@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::image::Image;
-use crate::io::{GraphicsRenderer, InputActionKind};
+use crate::io::{DrawList, GraphicsRenderer, InputActionKind};
 use crate::resource::ResourceSet;
 use crate::ui::{Callback, LineRenderer, Widget, WidgetKind};
 use crate::util::{Point, Rect};
@@ -31,6 +31,7 @@ type KeyPressCallback = Rc<dyn Fn(&Rc<RefCell<Widget>>, &mut InputField, InputAc
 
 pub struct InputField {
     pub text: String,
+    pub placeholder: String,
     label: Rc<RefCell<Label>>,
     carat: Option<Rc<dyn Image>>,
     carat_width: f32,
@@ -45,6 +46,7 @@ impl InputField {
     pub fn new(text: &str) -> Rc<RefCell<InputField>> {
         Rc::new(RefCell::new(InputField {
             text: text.to_string(),
+            placeholder: String::new(),
             label: Label::new(text),
             carat: None,
             carat_width: 1.0,
@@ -66,6 +68,10 @@ impl InputField {
 
     pub fn set_enter_callback(&mut self, cb: Callback) {
         self.enter_callback = Some(cb);
+    }
+
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = text.to_string();
     }
 
     pub fn text(&self) -> String {
@@ -171,6 +177,24 @@ impl WidgetKind for InputField {
         widget: &Widget,
         millis: u32,
     ) {
+        if self.text.is_empty() && !self.placeholder.is_empty() {
+            if let Some(ref font) = widget.state.font {
+                let mut quads = Vec::new();
+                let scale = widget.state.text_params.scale;
+                let h = widget.state.inner_height() as f32;
+                let font_h = font.line_height as f32 * scale;
+                let y = widget.state.inner_top() as f32 + (h - font_h) / 2.0;
+                let x = widget.state.inner_left() as f32;
+                let mut cx = x;
+                for c in self.placeholder.chars() {
+                    cx = font.get_quad(&mut quads, c, cx, y, scale);
+                }
+                let mut draw_list = DrawList::from_font(&font.id, quads);
+                draw_list.set_color(crate::ui::color::GRAY);
+                renderer.draw(draw_list);
+            }
+        }
+
         self.label
             .borrow_mut()
             .draw(renderer, pixel_size, widget, millis);

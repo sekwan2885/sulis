@@ -83,6 +83,11 @@ impl WidgetKind for SaveWindow {
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.id()));
 
+            match field.borrow_mut().kind_mut::<InputField>() {
+                Some(field) => field.set_placeholder("ID"),
+                None => warn!("Unable to downcast to InputField"),
+            }
+
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
                 .borrow_mut()
@@ -104,6 +109,11 @@ impl WidgetKind for SaveWindow {
             Widget::add_child_to(&name_box, Widget::with_defaults(Label::empty()));
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.name()));
+
+            match field.borrow_mut().kind_mut::<InputField>() {
+                Some(field) => field.set_placeholder("Name"),
+                None => warn!("Unable to downcast to InputField"),
+            }
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
@@ -128,6 +138,11 @@ impl WidgetKind for SaveWindow {
             Widget::add_child_to(&filename_box, Widget::with_defaults(Label::empty()));
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.filename()));
+
+            match field.borrow_mut().kind_mut::<InputField>() {
+                Some(field) => field.set_placeholder("Filename"),
+                None => warn!("Unable to downcast to InputField"),
+            }
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
@@ -189,6 +204,12 @@ impl WidgetKind for SaveWindow {
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             let fire_script_ref = Rc::clone(&fire_script);
+
+            match disabled.borrow_mut().kind_mut::<Button>() {
+                Some(button) => button.set_tooltip("Disable rest event"),
+                None => warn!("Unable to downcast to Button"),
+            }
+
             disabled
                 .borrow_mut()
                 .state
@@ -202,6 +223,12 @@ impl WidgetKind for SaveWindow {
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             let disabled_ref = Rc::clone(&disabled);
+
+            match fire_script.borrow_mut().kind_mut::<Button>() {
+                Some(button) => button.set_tooltip("Fire script on rest"),
+                None => warn!("Unable to downcast to Button"),
+            }
+
             fire_script
                 .borrow_mut()
                 .state
@@ -268,6 +295,11 @@ impl WidgetKind for SaveWindow {
             let model = &self.area_editor.borrow().model;
             let loc = model.world_map_location.as_deref().unwrap_or_default();
             let field = Widget::with_defaults(InputField::new(loc));
+
+            match field.borrow_mut().kind_mut::<InputField>() {
+                Some(field) => field.set_placeholder("World Map Location"),
+                None => warn!("Unable to downcast to InputField"),
+            }
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
