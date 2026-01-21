@@ -32,6 +32,7 @@ pub struct Button {
     repeat_init_time: u32,
     repeat_time: u32,
     tooltip: String,
+    custom_tooltip: Option<String>,
 }
 
 impl Button {
@@ -43,6 +44,7 @@ impl Button {
             repeat_init_time: 0,
             repeat_time: 0,
             tooltip: String::new(),
+            custom_tooltip: None,
         }))
     }
 
@@ -54,7 +56,12 @@ impl Button {
             repeat_init_time: 0,
             repeat_time: 0,
             tooltip: String::new(),
+            custom_tooltip: None,
         }))
+    }
+
+    pub fn set_tooltip(&mut self, text: &str) {
+        self.custom_tooltip = Some(text.to_string());
     }
 }
 
@@ -103,6 +110,9 @@ impl WidgetKind for Button {
         self.repeat_init_time = theme.get_custom_or_default("repeat_init_time", 0);
         if let Some(tooltip) = theme.custom.get("tooltip") {
             self.tooltip = theme::expand_text_args(tooltip, &widget.state);
+        }
+        if let Some(ref custom) = self.custom_tooltip {
+            self.tooltip = custom.clone();
         }
     }
 
