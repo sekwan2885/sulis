@@ -39,6 +39,7 @@ pub struct InputField {
     enter_callback: Option<Callback>,
     key_press_callback: Option<KeyPressCallback>,
     ignore_next: bool, // hack to prevent console from receiving a character
+    placeholder: Option<String>,
 }
 
 impl InputField {
@@ -53,7 +54,12 @@ impl InputField {
             enter_callback: None,
             key_press_callback: None,
             ignore_next: false,
+            placeholder: None,
         }))
+    }
+
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = Some(text.to_string());
     }
 
     pub fn set_ignore_next(&mut self) {
@@ -171,6 +177,24 @@ impl WidgetKind for InputField {
         widget: &Widget,
         millis: u32,
     ) {
+        if self.text.is_empty() {
+            if let Some(ref placeholder) = self.placeholder {
+                if let Some(ref font) = widget.state.font {
+                    let mut color = widget.state.text_params.color;
+                    color.a *= 0.5;
+                    let scale = widget.state.text_params.scale;
+                    let width = font.get_width(placeholder) as f32 * scale / font.line_height as f32;
+                    let (x, y) = Label::get_draw_params(width, scale, widget);
+                    let offset = crate::util::Offset { x, y };
+
+                    let line_renderer = LineRenderer::new(font);
+                    let (mut draw_list, _) = line_renderer.get_draw_list(placeholder, offset, scale);
+                    draw_list.set_color(color);
+                    renderer.draw(draw_list);
+                }
+            }
+        }
+
         self.label
             .borrow_mut()
             .draw(renderer, pixel_size, widget, millis);
