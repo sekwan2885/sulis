@@ -38,9 +38,9 @@ use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Deserialize, Deserializer, Serializer};
 
 use sulis_core::image::Image;
+use sulis_core::io::SoundSource;
 use sulis_core::resource::{ResourceSet, Sprite};
 use sulis_core::util::{unable_to_create_error, Point, Size};
-use sulis_core::io::SoundSource;
 
 use crate::generator::{EncounterParams, EncounterParamsBuilder, PropParams, PropParamsBuilder};
 use crate::{Encounter, ItemListEntrySaveState, Module, ObjectSize, OnTrigger, Prop};
@@ -140,9 +140,9 @@ impl Area {
         }
 
         let transitions = Area::read_transitions(
-            &builder.transitions, 
+            &builder.transitions,
             builder.width as i32,
-            builder.height as i32
+            builder.height as i32,
         );
 
         let (triggers, encounters) = Area::read_triggers_and_encounters(&builder)?;
@@ -198,7 +198,7 @@ impl Area {
     }
 
     fn read_triggers_and_encounters(
-        builder: &AreaBuilder
+        builder: &AreaBuilder,
     ) -> Result<(Vec<Trigger>, Vec<EncounterData>), Error> {
         let mut triggers: Vec<Trigger> = Vec::new();
         for tbuilder in &builder.triggers {
@@ -261,11 +261,7 @@ impl Area {
         Ok((triggers, encounters))
     }
 
-    fn read_transitions(
-        input: &[TransitionBuilder],
-        width: i32,
-        height: i32,
-    ) -> Vec<Transition> {
+    fn read_transitions(input: &[TransitionBuilder], width: i32, height: i32) -> Vec<Transition> {
         let mut transitions: Vec<Transition> = Vec::new();
         for (index, t_builder) in input.iter().enumerate() {
             let image = match ResourceSet::image(&t_builder.image_display) {

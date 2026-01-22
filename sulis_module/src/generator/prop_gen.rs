@@ -49,10 +49,7 @@ impl<'a, 'b> PropGen<'a, 'b> {
         }
     }
 
-    pub(crate) fn generate(
-        &mut self,
-        addn_passes: &[PropPass],
-    ) -> Vec<PropDataBuilder> {
+    pub(crate) fn generate(&mut self, addn_passes: &[PropPass]) -> Vec<PropDataBuilder> {
         let mut props = Vec::new();
 
         for pass in self.params.passes.iter().chain(addn_passes) {

@@ -156,12 +156,10 @@ impl InputAction {
         }
 
         match self.kind {
-            MouseButton(kind) => {
-                match self.state {
-                    InputActionState::Started => Cursor::press(root, kind),
-                    InputActionState::Stopped => Cursor::release(root, kind),
-                }
-            }
+            MouseButton(kind) => match self.state {
+                InputActionState::Started => Cursor::press(root, kind),
+                InputActionState::Stopped => Cursor::release(root, kind),
+            },
             MouseMove(x, y) => Cursor::move_to(root, x, y),
             MouseScroll(scroll) => {
                 if scroll > 0 {

@@ -17,10 +17,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use sulis_core::io::Audio;
 use crate::{center, is_threat, ActorState, EntityState, GameState};
-use sulis_module::{AccuracyKind, Attack, AttackKind, DamageKind, HitFlags, HitKind, Module,
-    OnTrigger};
+use sulis_core::io::Audio;
+use sulis_module::{
+    AccuracyKind, Attack, AttackKind, DamageKind, HitFlags, HitKind, Module, OnTrigger,
+};
 
 fn is_sneak_attack(parent: &EntityState, target: &EntityState) -> bool {
     parent.actor.stats.hidden && !target.actor.stats.sneak_attack_immunity

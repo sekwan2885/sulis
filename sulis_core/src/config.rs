@@ -22,11 +22,11 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use lazy_static::lazy_static;
-use serde::{Deserialize, Deserializer};
 use log::{Level, LevelFilter};
+use serde::{Deserialize, Deserializer};
 
 use crate::io::keyboard_event::Key;
-use crate::io::{event::ClickKind, InputActionKind, InputAction, KeyboardEvent};
+use crate::io::{event::ClickKind, InputAction, InputActionKind, KeyboardEvent};
 
 thread_local! {
     static CONFIG: RefCell<Config> = RefCell::new(Config::init());
@@ -157,7 +157,10 @@ impl Config {
         CONFIG.with(|c| {
             let kind = c.borrow().input.keybindings.get(&k.key).copied();
 
-            kind.map(|kind| InputAction { kind, state: k.state })
+            kind.map(|kind| InputAction {
+                kind,
+                state: k.state,
+            })
         })
     }
 
