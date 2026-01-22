@@ -29,8 +29,8 @@ use sulis_core::config::Config;
 use sulis_core::resource::ResourceSet;
 use sulis_core::util::ExtInt;
 use sulis_module::{
-    ability::AIData, Actor, Attack, AttackKind, Attribute, DamageKind, Faction, HitFlags, HitKind,
-    ImageLayer, InventoryBuilder, MOVE_TO_THRESHOLD, area::Destination,
+    ability::AIData, area::Destination, Actor, Attack, AttackKind, Attribute, DamageKind, Faction,
+    HitFlags, HitKind, ImageLayer, InventoryBuilder, MOVE_TO_THRESHOLD,
 };
 
 /// Represents a single entity for Lua scripts.  Also can represent an invalid,
@@ -1638,7 +1638,9 @@ fn move_towards_dest(parent: Rc<RefCell<EntityState>>, dest: Destination) -> Res
 
     for e in area.borrow().entity_iter() {
         let other = mgr.borrow().entity(*e);
-        if parent.borrow().ai_group() != other.borrow().ai_group() { continue; }
+        if parent.borrow().ai_group() != other.borrow().ai_group() {
+            continue;
+        }
 
         if parent.borrow().is_friendly(&other.borrow()) {
             to_ignore.push(*e);
@@ -1646,10 +1648,7 @@ fn move_towards_dest(parent: Rc<RefCell<EntityState>>, dest: Destination) -> Res
     }
 
     Ok(GameState::move_towards_dest(
-            &parent,
-            &to_ignore,
-            dest,
-            None,
+        &parent, &to_ignore, dest, None,
     ))
 }
 

@@ -199,7 +199,9 @@ impl Effect {
     }
 
     pub fn surface(&self) -> Option<(&str, &Vec<Point>)> {
-        self.surface.as_ref().map(|s| (s.area_id.as_str(), &s.points))
+        self.surface
+            .as_ref()
+            .map(|s| (s.area_id.as_str(), &s.points))
     }
 
     pub fn deactivates_with(&self, id: &str) -> bool {

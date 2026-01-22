@@ -17,7 +17,7 @@
 use std::mem;
 
 use crate::rules::{
-    ArmorKind, Attribute, Damage, DamageKind, HitKind, Slot, WeaponKind, WeaponStyle
+    ArmorKind, Attribute, Damage, DamageKind, HitKind, Slot, WeaponKind, WeaponStyle,
 };
 use sulis_core::util::ExtInt;
 

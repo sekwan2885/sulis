@@ -296,7 +296,9 @@ impl AIData {
     }
 }
 
-fn default_target() -> AITarget { AITarget::Entity }
+fn default_target() -> AITarget {
+    AITarget::Entity
+}
 
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
