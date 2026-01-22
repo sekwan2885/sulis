@@ -128,6 +128,11 @@ impl WidgetKind for SaveWindow {
             Widget::add_child_to(&filename_box, Widget::with_defaults(Label::empty()));
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.filename()));
+            field
+                .borrow_mut()
+                .kind_mut::<InputField>()
+                .unwrap()
+                .set_placeholder("Enter filename...");
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
