@@ -22,7 +22,7 @@ use crate::image::Image;
 use crate::io::{GraphicsRenderer, InputActionKind};
 use crate::resource::ResourceSet;
 use crate::ui::{Callback, LineRenderer, Widget, WidgetKind};
-use crate::util::{Point, Rect};
+use crate::util::{Offset, Point, Rect};
 use crate::widgets::Label;
 
 const NAME: &str = "input_field";
@@ -31,6 +31,7 @@ type KeyPressCallback = Rc<dyn Fn(&Rc<RefCell<Widget>>, &mut InputField, InputAc
 
 pub struct InputField {
     pub text: String,
+    pub placeholder: Option<String>,
     label: Rc<RefCell<Label>>,
     carat: Option<Rc<dyn Image>>,
     carat_width: f32,
@@ -45,6 +46,7 @@ impl InputField {
     pub fn new(text: &str) -> Rc<RefCell<InputField>> {
         Rc::new(RefCell::new(InputField {
             text: text.to_string(),
+            placeholder: None,
             label: Label::new(text),
             carat: None,
             carat_width: 1.0,
@@ -54,6 +56,10 @@ impl InputField {
             key_press_callback: None,
             ignore_next: false,
         }))
+    }
+
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = Some(text.to_string());
     }
 
     pub fn set_ignore_next(&mut self) {
@@ -175,6 +181,29 @@ impl WidgetKind for InputField {
             .borrow_mut()
             .draw(renderer, pixel_size, widget, millis);
 
+        if self.text.is_empty() {
+            if let Some(ref placeholder) = self.placeholder {
+                if let Some(ref font) = widget.state.font {
+                    let line_renderer = LineRenderer::new(font);
+                    let scale = widget.state.text_params.scale;
+                    let width =
+                        font.get_width(placeholder) as f32 * scale / font.line_height as f32;
+
+                    let (x, y) = Label::get_draw_params(width, scale, widget);
+                    let offset = Offset { x, y };
+
+                    let (mut draw_list, _) =
+                        line_renderer.get_draw_list(placeholder, offset, scale);
+
+                    let mut color = widget.state.text_params.color;
+                    color.a *= 0.5;
+                    draw_list.set_color(color);
+
+                    renderer.draw(draw_list);
+                }
+            }
+        }
+
         if !widget.state.has_keyboard_focus() {
             return;
         }
@@ -189,5 +218,21 @@ impl WidgetKind for InputField {
             };
             carat.draw(renderer, &widget.state.animation_state, rect, millis);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_placeholder_setter() {
+        let input_rc = InputField::new("");
+        let mut input = input_rc.borrow_mut();
+
+        assert_eq!(input.placeholder, None);
+
+        input.set_placeholder("Enter name");
+        assert_eq!(input.placeholder, Some("Enter name".to_string()));
     }
 }
