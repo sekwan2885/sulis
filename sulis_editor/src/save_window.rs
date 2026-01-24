@@ -83,6 +83,8 @@ impl WidgetKind for SaveWindow {
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.id()));
 
+            Widget::kind_mut::<InputField>(&field).set_placeholder("Enter ID");
+
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
                 .borrow_mut()
@@ -104,6 +106,8 @@ impl WidgetKind for SaveWindow {
             Widget::add_child_to(&name_box, Widget::with_defaults(Label::empty()));
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.name()));
+
+            Widget::kind_mut::<InputField>(&field).set_placeholder("Enter Name");
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
@@ -128,6 +132,8 @@ impl WidgetKind for SaveWindow {
             Widget::add_child_to(&filename_box, Widget::with_defaults(Label::empty()));
             let field =
                 Widget::with_defaults(InputField::new(self.area_editor.borrow().model.filename()));
+
+            Widget::kind_mut::<InputField>(&field).set_placeholder("Enter Filename");
 
             let area_editor_ref = Rc::clone(&self.area_editor);
             field
