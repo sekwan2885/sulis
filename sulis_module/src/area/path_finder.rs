@@ -15,7 +15,7 @@
 //  along with Sulis.  If not, see <http://www.gnu.org/licenses/>
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::BinaryHeap;
 use std::time;
 use std::{f32, ptr};
 
@@ -95,9 +95,9 @@ pub struct PathFinder {
     f_score: Vec<i32>,
     g_score: Vec<i32>,
     open: BinaryHeap<OpenEntry>,
-    open_set: HashSet<i32>,
-    closed: HashSet<i32>,
-    came_from: HashMap<i32, i32>,
+    open_set: Vec<bool>,
+    closed: Vec<bool>,
+    came_from: Vec<i32>,
 
     dest_x: f32,
     dest_y: f32,
@@ -111,15 +111,16 @@ pub struct PathFinder {
 
 impl PathFinder {
     pub fn new(width: i32, height: i32) -> PathFinder {
+        let size = (width * height) as usize;
         PathFinder {
             width,
             height,
-            f_score: vec![0; (width * height) as usize],
-            g_score: vec![0; (width * height) as usize],
+            f_score: vec![0; size],
+            g_score: vec![0; size],
             open: BinaryHeap::new(),
-            open_set: HashSet::default(),
-            closed: HashSet::default(),
-            came_from: HashMap::default(),
+            open_set: vec![false; size],
+            closed: vec![false; size],
+            came_from: vec![-1; size],
             dest_x: 0.0,
             dest_y: 0.0,
             dest_w_over2: 0.0,
@@ -186,13 +187,6 @@ impl PathFinder {
 
         // the set of discovered nodes that are not evaluated yet
         self.open.clear();
-        self.open_set.clear();
-
-        // the set of nodes that have already been evaluated
-        self.closed.clear();
-
-        // for each node, the node it can be most efficiently reached from
-        self.came_from.clear();
 
         // let f_g_init_time = time::Instant::now();
         unsafe {
@@ -201,6 +195,10 @@ impl PathFinder {
             // approach is the majority of time spent for most path finds
             ptr::write_bytes(self.g_score.as_mut_ptr(), 127, self.g_score.len());
             ptr::write_bytes(self.f_score.as_mut_ptr(), 127, self.f_score.len());
+
+            ptr::write_bytes(self.open_set.as_mut_ptr(), 0, self.open_set.len());
+            ptr::write_bytes(self.closed.as_mut_ptr(), 0, self.closed.len());
+            ptr::write_bytes(self.came_from.as_mut_ptr(), 0xFF, self.came_from.len());
         }
 
         self.g_score[start as usize] = 0;
@@ -209,7 +207,7 @@ impl PathFinder {
 
         self.open
             .push(OpenEntry::new(start, self.f_score[start as usize]));
-        self.open_set.insert(start);
+        self.open_set[start as usize] = true;
 
         // info!("Spent {} secs in path find init", util::format_elapsed_secs(start_time.elapsed()));
 
@@ -248,7 +246,7 @@ impl PathFinder {
                 return Some(path);
             }
 
-            self.closed.insert(current);
+            self.closed[current as usize] = true;
 
             let neighbors = self.get_neighbors(current);
             for neighbor in neighbors.iter() {
@@ -257,7 +255,7 @@ impl PathFinder {
                     continue;
                 }
                 //trace!("Checking neighbor {}", neighbor);
-                if self.closed.contains(&neighbor) {
+                if self.closed[neighbor as usize] {
                     //trace!("Already evaluated.");
                     continue; // neighbor has already been evaluated
                 }
@@ -267,7 +265,7 @@ impl PathFinder {
                 let neighbor_y = neighbor / self.width;
 
                 if !checker.passable(neighbor_x, neighbor_y) {
-                    self.closed.insert(neighbor);
+                    self.closed[neighbor as usize] = true;
                     //trace!("Not passable");
                     continue;
                 }
@@ -280,7 +278,7 @@ impl PathFinder {
                     continue; // this is not a better path
                 }
 
-                self.came_from.insert(neighbor, current);
+                self.came_from[neighbor as usize] = current;
 
                 self.g_score[neighbor as usize] = tentative_g_score;
                 self.f_score[neighbor as usize] = tentative_g_score + self.dist_squared(neighbor);
@@ -311,10 +309,11 @@ impl PathFinder {
 
         loop {
             //trace!("Current {}", current);
-            current = match self.came_from.get(&current) {
-                None => break,
-                Some(point) => *point,
-            };
+            let parent = self.came_from[current as usize];
+            if parent == -1 {
+                break;
+            }
+            current = parent;
             path.push(self.get_point(current));
         }
 
@@ -341,7 +340,7 @@ impl PathFinder {
         let bottom = point + width;
 
         let mut neighbors = [-1; 4];
-        if top > 0 {
+        if top >= 0 {
             neighbors[0] = top;
         }
         if bottom < width * height {
@@ -360,18 +359,18 @@ impl PathFinder {
 
     #[inline]
     fn push_to_open_set(&mut self, index: i32, f_score: i32) {
-        if self.open_set.contains(&index) {
+        if self.open_set[index as usize] {
             return;
         }
 
-        self.open_set.insert(index);
+        self.open_set[index as usize] = true;
         self.open.push(OpenEntry::new(index, f_score));
     }
 
     #[inline]
     fn pop_lowest_f_score_in_open_set(&mut self) -> i32 {
         let entry = self.open.pop().unwrap();
-        self.open_set.remove(&entry.index);
+        self.open_set[entry.index as usize] = false;
         entry.index
     }
 
@@ -393,5 +392,89 @@ impl PathFinder {
         }
 
         (dx * dx + dy * dy) as i32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    struct TestChecker {
+        width: i32,
+        obstacles: HashSet<i32>,
+    }
+
+    impl TestChecker {
+        fn new(width: i32) -> Self {
+            TestChecker {
+                width,
+                obstacles: HashSet::new(),
+            }
+        }
+        fn add_obstacle(&mut self, x: i32, y: i32) {
+            self.obstacles.insert(x + y * self.width);
+        }
+    }
+
+    impl LocationChecker for TestChecker {
+        fn passable(&self, x: i32, y: i32) -> bool {
+            let idx = x + y * self.width;
+            !self.obstacles.contains(&idx)
+        }
+    }
+
+    #[test]
+    fn test_path_finder_correctness() {
+        let width = 10;
+        let height = 10;
+        let mut finder = PathFinder::new(width, height);
+        let mut checker = TestChecker::new(width);
+
+        // Obstacle at (5, 0)
+        checker.add_obstacle(5, 0);
+
+        let dest = Destination::with_defaults(9.0, 0.0);
+        let path = finder.find(&checker, 0, 0, dest);
+
+        assert!(path.is_some());
+        let p = path.unwrap();
+        assert!(!p.is_empty());
+        assert_eq!(p.last().unwrap().x, 9);
+        assert_eq!(p.last().unwrap().y, 0);
+    }
+
+    #[test]
+    fn test_path_finder_benchmark() {
+        let width = 50;
+        let height = 50;
+        let mut finder = PathFinder::new(width, height);
+        let mut checker = TestChecker::new(width);
+
+        // Zigzag obstacles to force search
+        for y in 0..height {
+            if y % 2 == 0 {
+                for x in 0..width-5 {
+                    checker.add_obstacle(x, y);
+                }
+            } else {
+                for x in 5..width {
+                    checker.add_obstacle(x, y);
+                }
+            }
+        }
+
+        let start = std::time::Instant::now();
+        let dest = Destination::with_defaults((width-1) as f32, (height-1) as f32);
+
+        let mut found = 0;
+        for _ in 0..100 {
+            if finder.find(&checker, 0, 0, dest).is_some() {
+                found += 1;
+            }
+        }
+
+        let elapsed = start.elapsed();
+        println!("Benchmark: {:?} for 100 iterations. Found: {}", elapsed, found);
     }
 }
