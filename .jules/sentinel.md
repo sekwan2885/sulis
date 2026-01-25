@@ -1,0 +1,4 @@
+## 2024-10-12 - Unsafe Transmute Use-After-Free
+**Vulnerability:** `unsafe { mem::transmute }` was used to force a `'static` lifetime on a reference derived from a temporary `RefMut` guard, allowing it to be stored in a vector. This created a dangling reference (Use-After-Free) once the guard was dropped at the end of the loop iteration.
+**Learning:** This pattern emerges when developers struggle to reconcile the temporary nature of `RefCell` borrows with APIs that expect longer-lived references (like a list to be sorted). The dangerous shortcut bypassed compiler safety checks.
+**Prevention:** Solving lifetime constraints safely often requires "extending" lifetimes by moving ownership of the guards to an outer scope (e.g., a `Vec<RefMut>`). Explicitly managing the drop order of these containers ensures references remain valid during their use.

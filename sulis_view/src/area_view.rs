@@ -17,7 +17,6 @@
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 use std::cmp::{self, Ordering};
-use std::mem;
 use std::rc::Rc;
 use std::time;
 
@@ -370,29 +369,39 @@ impl AreaView {
         millis: u32,
     ) {
         // let start_time = time::Instant::now();
+        let mgr = GameState::turn_manager();
+        let mgr = mgr.borrow();
+
+        // Declaration order matters for drop order!
+        // to_draw borrows from guards, so guards must outlive to_draw.
+        // guards borrows from visible_entities, so visible_entities must outlive guards.
+        let mut visible_entities = Vec::new();
+        let mut guards = Vec::new();
         let mut to_draw: Vec<&dyn AreaDrawable> = Vec::new();
 
         for prop_state in state.props().iter() {
             to_draw.push(prop_state);
         }
 
-        let mgr = GameState::turn_manager();
-        let mgr = mgr.borrow();
         for index in state.entity_iter() {
             let entity = mgr.entity(*index);
-            let mut entity = entity.borrow_mut();
-            if !entity
+            if entity
+                .borrow()
                 .location_points()
                 .any(|p| state.is_pc_visible(p.x, p.y))
             {
-                continue;
+                visible_entities.push(entity);
             }
+        }
 
+        for entity in &visible_entities {
+            let mut entity = entity.borrow_mut();
             entity.cache(renderer, &mut self.entity_texture_cache);
+            guards.push(entity);
+        }
 
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
-
-            to_draw.push(entity);
+        for entity in &guards {
+            to_draw.push(&**entity);
         }
 
         to_draw.sort_by(|a, b| {
