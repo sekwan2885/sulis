@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::cmp;
 use std::rc::Rc;
 
-use crate::io::{GraphicsRenderer, InputActionKind, event::ClickKind};
+use crate::io::{event::ClickKind, keyboard_event::Key, GraphicsRenderer, InputActionKind};
 use crate::ui::{Callback, Widget, WidgetKind, WidgetState};
 use crate::util::{Point, Size};
 use crate::widget_kind;
@@ -166,6 +166,58 @@ impl WidgetKind for ScrollPane {
             InputActionKind::ZoomOut => 1,
             _ => return false,
         };
+
+        self.scrollbar
+            .borrow_mut()
+            .update_children_position(&self.content, delta);
+
+        true
+    }
+
+    fn on_raw_key(&mut self, widget: &Rc<RefCell<Widget>>, key: Key) -> bool {
+        let scroll_valid = match (self.scroll_direction, key) {
+            (ScrollDirection::Vertical, Key::KeyUp)
+            | (ScrollDirection::Vertical, Key::KeyDown) => true,
+            (ScrollDirection::Horizontal, Key::KeyLeft)
+            | (ScrollDirection::Horizontal, Key::KeyRight) => true,
+            (_, Key::KeyPageUp)
+            | (_, Key::KeyPageDown)
+            | (_, Key::KeyHome)
+            | (_, Key::KeyEnd) => true,
+            _ => false,
+        };
+
+        if !scroll_valid {
+            return false;
+        }
+
+        let delta_val = cmp::max(1, self.scrollbar.borrow().delta as i32);
+
+        let delta = match key {
+            Key::KeyUp | Key::KeyLeft => -1,
+            Key::KeyDown | Key::KeyRight => 1,
+            Key::KeyPageUp => {
+                let page_size = match self.scroll_direction {
+                    ScrollDirection::Vertical => widget.borrow().state.inner_height(),
+                    ScrollDirection::Horizontal => widget.borrow().state.inner_width(),
+                };
+                -(page_size / delta_val)
+            }
+            Key::KeyPageDown => {
+                let page_size = match self.scroll_direction {
+                    ScrollDirection::Vertical => widget.borrow().state.inner_height(),
+                    ScrollDirection::Horizontal => widget.borrow().state.inner_width(),
+                };
+                page_size / delta_val
+            }
+            Key::KeyHome => -1_000_000,
+            Key::KeyEnd => 1_000_000,
+            _ => 0,
+        };
+
+        if delta == 0 {
+            return false;
+        }
 
         self.scrollbar
             .borrow_mut()
