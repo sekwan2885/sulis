@@ -31,6 +31,7 @@ type KeyPressCallback = Rc<dyn Fn(&Rc<RefCell<Widget>>, &mut InputField, InputAc
 
 pub struct InputField {
     pub text: String,
+    pub placeholder: String,
     label: Rc<RefCell<Label>>,
     carat: Option<Rc<dyn Image>>,
     carat_width: f32,
@@ -45,6 +46,7 @@ impl InputField {
     pub fn new(text: &str) -> Rc<RefCell<InputField>> {
         Rc::new(RefCell::new(InputField {
             text: text.to_string(),
+            placeholder: String::new(),
             label: Label::new(text),
             carat: None,
             carat_width: 1.0,
@@ -58,6 +60,10 @@ impl InputField {
 
     pub fn set_ignore_next(&mut self) {
         self.ignore_next = true;
+    }
+
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = text.to_string();
     }
 
     pub fn set_key_press_callback(&mut self, cb: KeyPressCallback) {
@@ -171,6 +177,25 @@ impl WidgetKind for InputField {
         widget: &Widget,
         millis: u32,
     ) {
+        if self.text.is_empty() && !self.placeholder.is_empty() {
+            if let Some(ref font) = widget.state.font {
+                let line_renderer = LineRenderer::new(font);
+                let scale = widget.state.text_params.scale;
+                let width =
+                    font.get_width(&self.placeholder) as f32 * scale / font.line_height as f32;
+                let (x, y) = Label::get_draw_params(width, scale, widget);
+                let offset = crate::util::Offset { x, y };
+                let (mut draw_list, _) =
+                    line_renderer.get_draw_list(&self.placeholder, offset, scale);
+
+                let mut color = widget.state.text_params.color;
+                color.a *= 0.5;
+                draw_list.set_color(color);
+
+                renderer.draw(draw_list);
+            }
+        }
+
         self.label
             .borrow_mut()
             .draw(renderer, pixel_size, widget, millis);
@@ -189,5 +214,21 @@ impl WidgetKind for InputField {
             };
             carat.draw(renderer, &widget.state.animation_state, rect, millis);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_set_placeholder() {
+        let input_field_rc = InputField::new("");
+        let mut input_field = input_field_rc.borrow_mut();
+
+        assert_eq!(input_field.placeholder, "");
+
+        input_field.set_placeholder("Enter text...");
+        assert_eq!(input_field.placeholder, "Enter text...");
     }
 }

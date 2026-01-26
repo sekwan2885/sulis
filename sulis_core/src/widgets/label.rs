@@ -52,7 +52,7 @@ impl Label {
         }))
     }
 
-    fn get_draw_params(width: f32, height: f32, widget: &Widget) -> (f32, f32) {
+    pub(crate) fn get_draw_params(width: f32, height: f32, widget: &Widget) -> (f32, f32) {
         let x = widget.state.inner_left() as f32;
         let y = widget.state.inner_top() as f32;
         let w = widget.state.inner_width() as f32;
@@ -62,7 +62,7 @@ impl Label {
 
         let x = match widget.state.text_params.horizontal_alignment {
             HorizontalAlignment::Left => x,
-            HorizontalAlignment::Center => (x + (w - len) / 2.0),
+            HorizontalAlignment::Center => x + (w - len) / 2.0,
             HorizontalAlignment::Right => x + w - len,
         };
 
