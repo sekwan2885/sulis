@@ -245,7 +245,7 @@ impl AreaSaveState {
         let mut pc_explored: Vec<u64> = Vec::new();
         let mut mask: u64 = 1;
         let mut cur_buf: u64 = 0;
-        for val in area_state.pc_explored.clone() {
+        for &val in &area_state.pc_explored {
             if val {
                 cur_buf += mask;
             }
