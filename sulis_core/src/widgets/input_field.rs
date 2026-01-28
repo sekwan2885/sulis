@@ -31,6 +31,7 @@ type KeyPressCallback = Rc<dyn Fn(&Rc<RefCell<Widget>>, &mut InputField, InputAc
 
 pub struct InputField {
     pub text: String,
+    pub placeholder: Option<String>,
     label: Rc<RefCell<Label>>,
     carat: Option<Rc<dyn Image>>,
     carat_width: f32,
@@ -45,6 +46,7 @@ impl InputField {
     pub fn new(text: &str) -> Rc<RefCell<InputField>> {
         Rc::new(RefCell::new(InputField {
             text: text.to_string(),
+            placeholder: None,
             label: Label::new(text),
             carat: None,
             carat_width: 1.0,
@@ -66,6 +68,10 @@ impl InputField {
 
     pub fn set_enter_callback(&mut self, cb: Callback) {
         self.enter_callback = Some(cb);
+    }
+
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = Some(text.to_string());
     }
 
     pub fn text(&self) -> String {
@@ -101,10 +107,21 @@ impl WidgetKind for InputField {
     }
 
     fn layout(&mut self, widget: &mut Widget) {
-        if let Some(ref text) = self.label.borrow().text {
+        if self.text.is_empty() {
+            if let Some(ref placeholder) = self.placeholder {
+                widget.state.add_text_arg("0", placeholder);
+            } else if let Some(ref text) = self.label.borrow().text {
+                widget.state.add_text_arg("0", text);
+            }
+        } else if let Some(ref text) = self.label.borrow().text {
             widget.state.add_text_arg("0", text);
         }
+
         widget.do_base_layout();
+
+        if self.text.is_empty() && self.placeholder.is_some() {
+            widget.state.text_params.color.a *= 0.5;
+        }
 
         if let Some(ref font) = widget.state.font {
             widget.state.text_renderer = Some(Box::new(LineRenderer::new(font)));
