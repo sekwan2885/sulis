@@ -17,7 +17,6 @@
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 use std::cmp::{self, Ordering};
-use std::mem;
 use std::rc::Rc;
 use std::time;
 
@@ -371,6 +370,7 @@ impl AreaView {
     ) {
         // let start_time = time::Instant::now();
         let mut to_draw: Vec<&dyn AreaDrawable> = Vec::new();
+        let mut guards = Vec::new();
 
         for prop_state in state.props().iter() {
             to_draw.push(prop_state);
@@ -389,10 +389,11 @@ impl AreaView {
             }
 
             entity.cache(renderer, &mut self.entity_texture_cache);
+            guards.push(entity);
+        }
 
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
-
-            to_draw.push(entity);
+        for entity in guards.iter() {
+            to_draw.push(&**entity);
         }
 
         to_draw.sort_by(|a, b| {
