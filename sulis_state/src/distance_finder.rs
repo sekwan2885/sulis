@@ -84,7 +84,7 @@ pub fn center<T: Locatable>(target: &T) -> (f32, f32) {
     (x + w / 2.0, y + h / 2.0)
 }
 
-pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
+pub fn dist_sq(parent: &impl Locatable, target: &impl Locatable) -> f32 {
     let (cx, cy) = center(parent);
 
     let (tx, ty) = center(target);
@@ -103,11 +103,18 @@ pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
         dy = 0.0;
     }
 
-    dx.hypot(dy)
+    dx * dx + dy * dy
+}
+
+pub fn dist(parent: &impl Locatable, target: &impl Locatable) -> f32 {
+    dist_sq(parent, target).sqrt()
 }
 
 pub fn is_within(parent: &impl Locatable, target: &impl Locatable, max_dist: f32) -> bool {
-    dist(parent, target) <= max_dist
+    if max_dist < 0.0 {
+        return false;
+    }
+    dist_sq(parent, target) <= max_dist * max_dist
 }
 
 pub fn is_within_attack_dist<T: Locatable>(parent: &EntityState, target: &T) -> bool {
@@ -148,4 +155,54 @@ pub fn can_attack(attacker: &EntityState, defender: &EntityState) -> bool {
     }
 
     is_within_attack_dist(a, d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MockLocatable {
+        pos: (f32, f32),
+        size: (f32, f32),
+    }
+
+    impl Locatable for MockLocatable {
+        fn pos(&self) -> (f32, f32) {
+            self.pos
+        }
+        fn size(&self) -> (f32, f32) {
+            self.size
+        }
+    }
+
+    #[test]
+    fn test_is_within_correctness() {
+        let p1 = MockLocatable { pos: (0.0, 0.0), size: (1.0, 1.0) };
+        let p2 = MockLocatable { pos: (2.0, 0.0), size: (1.0, 1.0) };
+        // Center p1: 0.5, 0.5. Center p2: 2.5, 0.5.
+        // dx = |0.5 - 2.5| - 1.0/2.0 = 2.0 - 0.5 = 1.5.
+        // dy = |0.5 - 0.5| - 1.0/2.0 = 0.0 - 0.5 = -0.5 -> 0.0.
+        // dist = 1.5.
+        assert!(is_within(&p1, &p2, 1.50001));
+        assert!(is_within(&p1, &p2, 1.6));
+        assert!(!is_within(&p1, &p2, 1.49999));
+    }
+
+    #[test]
+    fn test_is_within_negative_max() {
+        let p1 = MockLocatable { pos: (0.0, 0.0), size: (1.0, 1.0) };
+        let p2 = MockLocatable { pos: (0.0, 0.0), size: (1.0, 1.0) };
+        assert!(!is_within(&p1, &p2, -1.0));
+    }
+
+    #[test]
+    fn test_dist_sq_consistency() {
+        let p1 = MockLocatable { pos: (0.0, 0.0), size: (1.0, 1.0) };
+        let p2 = MockLocatable { pos: (2.0, 3.0), size: (1.0, 1.0) };
+
+        let d = dist(&p1, &p2);
+        let d_sq = dist_sq(&p1, &p2);
+
+        assert!((d * d - d_sq).abs() < 1e-5);
+    }
 }
