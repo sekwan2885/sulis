@@ -370,14 +370,18 @@ impl AreaView {
         millis: u32,
     ) {
         // let start_time = time::Instant::now();
+        let mgr = GameState::turn_manager();
+        let mgr = mgr.borrow();
+
+        // guards must outlive to_draw so that references in to_draw remain valid.
+        // Variables are dropped in reverse order of declaration.
+        let mut guards = Vec::new();
         let mut to_draw: Vec<&dyn AreaDrawable> = Vec::new();
 
         for prop_state in state.props().iter() {
             to_draw.push(prop_state);
         }
 
-        let mgr = GameState::turn_manager();
-        let mgr = mgr.borrow();
         for index in state.entity_iter() {
             let entity = mgr.entity(*index);
             let mut entity = entity.borrow_mut();
@@ -390,9 +394,11 @@ impl AreaView {
 
             entity.cache(renderer, &mut self.entity_texture_cache);
 
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
+            guards.push(entity);
+        }
 
-            to_draw.push(entity);
+        for guard in guards.iter() {
+            to_draw.push(&**guard);
         }
 
         to_draw.sort_by(|a, b| {
