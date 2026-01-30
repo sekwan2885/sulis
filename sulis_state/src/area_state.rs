@@ -79,6 +79,7 @@ pub struct AreaState {
 
     targeter: Option<Rc<RefCell<AreaTargeter>>>,
     range_indicators: RangeIndicatorHandler,
+    scratch_props_vis: HashSet<usize>,
 }
 
 impl PartialEq for AreaState {
@@ -133,6 +134,7 @@ impl AreaState {
             range_indicators: RangeIndicatorHandler::default(),
             merchants: Vec::new(),
             on_load_fired: false,
+            scratch_props_vis: HashSet::new(),
         })
     }
 
@@ -668,7 +670,7 @@ impl AreaState {
     ) {
         let start_time = time::Instant::now();
 
-        let props_vis = calculate_los(
+        calculate_los(
             &mut self.pc_explored,
             &self.area,
             self.props.entire_vis_grid(),
@@ -676,11 +678,12 @@ impl AreaState {
             &mut entity.borrow_mut(),
             delta_x,
             delta_y,
+            &mut self.scratch_props_vis,
         );
 
         // set explored to true for any partially visible props
-        for prop_index in props_vis {
-            let prop = self.props.get(prop_index);
+        for prop_index in &self.scratch_props_vis {
+            let prop = self.props.get(*prop_index);
             for point in prop.location_points() {
                 let index = (point.x + point.y * self.area.width) as usize;
                 self.pc_explored[index] = true;
