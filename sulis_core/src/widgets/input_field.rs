@@ -31,6 +31,7 @@ type KeyPressCallback = Rc<dyn Fn(&Rc<RefCell<Widget>>, &mut InputField, InputAc
 
 pub struct InputField {
     pub text: String,
+    pub placeholder: Option<String>,
     label: Rc<RefCell<Label>>,
     carat: Option<Rc<dyn Image>>,
     carat_width: f32,
@@ -45,6 +46,7 @@ impl InputField {
     pub fn new(text: &str) -> Rc<RefCell<InputField>> {
         Rc::new(RefCell::new(InputField {
             text: text.to_string(),
+            placeholder: None,
             label: Label::new(text),
             carat: None,
             carat_width: 1.0,
@@ -54,6 +56,10 @@ impl InputField {
             key_press_callback: None,
             ignore_next: false,
         }))
+    }
+
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = Some(text.to_string());
     }
 
     pub fn set_ignore_next(&mut self) {
@@ -101,10 +107,25 @@ impl WidgetKind for InputField {
     }
 
     fn layout(&mut self, widget: &mut Widget) {
-        if let Some(ref text) = self.label.borrow().text {
-            widget.state.add_text_arg("0", text);
+        let mut showing_placeholder = false;
+        if self.text.is_empty() {
+            if let Some(ref placeholder) = self.placeholder {
+                widget.state.add_text_arg("0", placeholder);
+                showing_placeholder = true;
+            }
         }
+
+        if !showing_placeholder {
+            if let Some(ref text) = self.label.borrow().text {
+                widget.state.add_text_arg("0", text);
+            }
+        }
+
         widget.do_base_layout();
+
+        if showing_placeholder {
+            widget.state.text_params.color.a *= 0.5;
+        }
 
         if let Some(ref font) = widget.state.font {
             widget.state.text_renderer = Some(Box::new(LineRenderer::new(font)));
@@ -131,7 +152,9 @@ impl WidgetKind for InputField {
                 self.text.pop();
             }
             _ => {
-                if self.label.borrow().text_draw_end_x > widget.borrow().state.inner_right() as f32
+                if !self.text.is_empty()
+                    && self.label.borrow().text_draw_end_x
+                        > widget.borrow().state.inner_right() as f32
                 {
                     return true;
                 }
@@ -179,9 +202,16 @@ impl WidgetKind for InputField {
             return;
         }
 
+        let carat_x = if self.text.is_empty() {
+            let (x, _) = Label::get_draw_params(0.0, widget.state.text_params.scale, widget);
+            x
+        } else {
+            self.label.borrow().text_draw_end_x
+        };
+
         if let Some(ref carat) = self.carat {
             let rect = Rect {
-                x: self.label.borrow().text_draw_end_x + self.carat_offset,
+                x: carat_x + self.carat_offset,
                 y: widget.state.inner_top() as f32
                     + (widget.state.inner_height() as f32 - self.carat_height) / 2.0,
                 w: self.carat_width,
