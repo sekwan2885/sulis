@@ -1,0 +1,3 @@
+## 2024-05-22 - Placeholder Implementation in Custom UI
+**Learning:** In the Sulis custom UI framework, implementing placeholders requires careful coordination between `layout` (rendering text) and `draw` (cursor positioning). Since the placeholder is rendered by substituting the text argument, the underlying `Label` computes the width of the placeholder. This can inadvertently affect cursor positioning (placing it at the end of the placeholder) and input validation (thinking the input is full).
+**Action:** When adding placeholders to custom widgets, explicitly reset cursor position calculations when the input is empty and ensure internal bounds checks distinguish between "empty with placeholder" and "full text".
