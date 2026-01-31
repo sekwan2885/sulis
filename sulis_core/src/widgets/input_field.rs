@@ -21,6 +21,7 @@ use std::rc::Rc;
 use crate::image::Image;
 use crate::io::{GraphicsRenderer, InputActionKind};
 use crate::resource::ResourceSet;
+use crate::ui::theme::HorizontalAlignment;
 use crate::ui::{Callback, LineRenderer, Widget, WidgetKind};
 use crate::util::{Point, Rect};
 use crate::widgets::Label;
@@ -31,6 +32,7 @@ type KeyPressCallback = Rc<dyn Fn(&Rc<RefCell<Widget>>, &mut InputField, InputAc
 
 pub struct InputField {
     pub text: String,
+    pub placeholder: Option<String>,
     label: Rc<RefCell<Label>>,
     carat: Option<Rc<dyn Image>>,
     carat_width: f32,
@@ -45,6 +47,7 @@ impl InputField {
     pub fn new(text: &str) -> Rc<RefCell<InputField>> {
         Rc::new(RefCell::new(InputField {
             text: text.to_string(),
+            placeholder: None,
             label: Label::new(text),
             carat: None,
             carat_width: 1.0,
@@ -78,6 +81,10 @@ impl InputField {
         widget.borrow_mut().invalidate_layout();
     }
 
+    pub fn set_placeholder(&mut self, text: &str) {
+        self.placeholder = Some(text.to_string());
+    }
+
     pub fn clear(&mut self, widget: &Rc<RefCell<Widget>>) {
         self.text.clear();
         self.label.borrow_mut().text = Some(self.text.clone());
@@ -101,10 +108,21 @@ impl WidgetKind for InputField {
     }
 
     fn layout(&mut self, widget: &mut Widget) {
-        if let Some(ref text) = self.label.borrow().text {
+        let show_placeholder = self.text.is_empty() && self.placeholder.is_some();
+
+        if show_placeholder {
+            if let Some(ref text) = self.placeholder {
+                widget.state.add_text_arg("0", text);
+            }
+        } else if let Some(ref text) = self.label.borrow().text {
             widget.state.add_text_arg("0", text);
         }
+
         widget.do_base_layout();
+
+        if show_placeholder {
+            widget.state.text_params.color.a = widget.theme.text_params.color.a * 0.5;
+        }
 
         if let Some(ref font) = widget.state.font {
             widget.state.text_renderer = Some(Box::new(LineRenderer::new(font)));
@@ -180,8 +198,20 @@ impl WidgetKind for InputField {
         }
 
         if let Some(ref carat) = self.carat {
+            let carat_x = if self.text.is_empty() {
+                let x = widget.state.inner_left() as f32;
+                let w = widget.state.inner_width() as f32;
+                match widget.state.text_params.horizontal_alignment {
+                    HorizontalAlignment::Left => x,
+                    HorizontalAlignment::Center => x + w / 2.0,
+                    HorizontalAlignment::Right => x + w,
+                }
+            } else {
+                self.label.borrow().text_draw_end_x
+            };
+
             let rect = Rect {
-                x: self.label.borrow().text_draw_end_x + self.carat_offset,
+                x: carat_x + self.carat_offset,
                 y: widget.state.inner_top() as f32
                     + (widget.state.inner_height() as f32 - self.carat_height) / 2.0,
                 w: self.carat_width,
