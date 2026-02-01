@@ -19,7 +19,6 @@ use std::collections::HashSet;
 
 use crate::{EntityState, GeneratedArea};
 
-#[must_use]
 pub fn calculate_los(
     exp: &mut [bool],
     area: &GeneratedArea,
@@ -28,7 +27,8 @@ pub fn calculate_los(
     entity: &mut EntityState,
     delta_x: i32,
     delta_y: i32,
-) -> HashSet<usize> {
+    props_vis: &mut HashSet<usize>,
+) {
     let max_dist = area.area.vis_dist;
     let entity_x = entity.location.x + entity.size.width / 2;
     let entity_y = entity.location.y + entity.size.height / 2;
@@ -54,7 +54,7 @@ pub fn calculate_los(
 
     let src_elev = area.layer_set.elevation(entity_x, entity_y);
 
-    let mut props_vis: HashSet<usize> = HashSet::new();
+    props_vis.clear();
 
     for y in min_y..max_y {
         for x in min_x..max_x {
@@ -71,8 +71,6 @@ pub fn calculate_los(
             }
         }
     }
-
-    props_vis
 }
 
 pub fn has_visibility(
@@ -140,7 +138,8 @@ fn cast_ray(
     end_y: i32,
     src_elev: u8,
 ) -> bool {
-    #[allow(clippy::collapsible_else_if)] // this block is logically easier to read when not collapsed
+    #[allow(clippy::collapsible_else_if)]
+    // this block is logically easier to read when not collapsed
     if (end_y - start_y).abs() < (end_x - start_x).abs() {
         if start_x > end_x {
             cast_low(

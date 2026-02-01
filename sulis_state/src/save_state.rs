@@ -325,7 +325,14 @@ impl PropSaveState {
                     items,
                 }
             }
-            Interactive::Door { open, activate_fired, .. } => Door { open, activate_fired },
+            Interactive::Door {
+                open,
+                activate_fired,
+                ..
+            } => Door {
+                open,
+                activate_fired,
+            },
             Interactive::Hover { ref text } => Hover { text: text.clone() },
         };
 
@@ -447,12 +454,10 @@ impl EntitySaveState {
                 levels.insert(class.id.to_string(), *level);
             }
 
-            let reward = actor.reward.as_ref().map(|reward| {
-                RewardBuilder {
-                    xp: reward.xp,
-                    loot: reward.loot.as_ref().map(|l| l.id.to_string()),
-                    loot_chance: Some(reward.loot_chance),
-                }
+            let reward = actor.reward.as_ref().map(|reward| RewardBuilder {
+                xp: reward.xp,
+                loot: reward.loot.as_ref().map(|l| l.id.to_string()),
+                loot_chance: Some(reward.loot_chance),
             });
 
             let mut abilities: Vec<String> = Vec::new();
