@@ -26,10 +26,10 @@ use std::time;
 use crate::save_state::AreaSaveState;
 use crate::script::AreaTargeter;
 use crate::*;
-use sulis_core::io::Audio;
 use sulis_core::config::Config;
+use sulis_core::io::Audio;
 use sulis_core::util::{self, gen_rand, invalid_data_error, Point, Size};
-use sulis_module::area::{Transition, TriggerKind, Trigger};
+use sulis_module::area::{Transition, Trigger, TriggerKind};
 use sulis_module::{Actor, Area, LootList, Module, ObjectSize, Time};
 
 pub struct TriggerState {
@@ -39,7 +39,9 @@ pub struct TriggerState {
 
 impl TriggerState {
     pub fn can_fire(&self, trigger: &Trigger) -> bool {
-        if !self.enabled { return false; }
+        if !self.enabled {
+            return false;
+        }
 
         trigger.fire_more_than_once || !self.fired
     }
@@ -79,6 +81,8 @@ pub struct AreaState {
 
     targeter: Option<Rc<RefCell<AreaTargeter>>>,
     range_indicators: RangeIndicatorHandler,
+    // Scratch buffer to avoid reallocation during LOS calculations
+    scratch_props_vis: HashSet<usize>,
 }
 
 impl PartialEq for AreaState {
@@ -133,6 +137,7 @@ impl AreaState {
             range_indicators: RangeIndicatorHandler::default(),
             merchants: Vec::new(),
             on_load_fired: false,
+            scratch_props_vis: HashSet::new(),
         })
     }
 
@@ -605,12 +610,7 @@ impl AreaState {
     }
 
     pub fn is_passable_for_entity(&self, requester: &EntityState, x: i32, y: i32) -> bool {
-        self.is_passable(
-            requester,
-            &[requester.index()],
-            x,
-            y,
-        )
+        self.is_passable(requester, &[requester.index()], x, y)
     }
 
     pub fn get_entity_at(&self, x: i32, y: i32) -> Option<Rc<RefCell<EntityState>>> {
@@ -668,7 +668,7 @@ impl AreaState {
     ) {
         let start_time = time::Instant::now();
 
-        let props_vis = calculate_los(
+        calculate_los(
             &mut self.pc_explored,
             &self.area,
             self.props.entire_vis_grid(),
@@ -676,11 +676,12 @@ impl AreaState {
             &mut entity.borrow_mut(),
             delta_x,
             delta_y,
+            &mut self.scratch_props_vis,
         );
 
         // set explored to true for any partially visible props
-        for prop_index in props_vis {
-            let prop = self.props.get(prop_index);
+        for prop_index in &self.scratch_props_vis {
+            let prop = self.props.get(*prop_index);
             for point in prop.location_points() {
                 let index = (point.x + point.y * self.area.width) as usize;
                 self.pc_explored[index] = true;

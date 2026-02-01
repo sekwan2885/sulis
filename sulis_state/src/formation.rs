@@ -119,12 +119,8 @@ impl Formation {
                     dist,
                     max_path_len: None,
                 };
-                if GameState::can_move_towards_dest(
-                    &to_move.borrow(),
-                    entities_to_ignore,
-                    dest,
-                )
-                .is_none()
+                if GameState::can_move_towards_dest(&to_move.borrow(), entities_to_ignore, dest)
+                    .is_none()
                 {
                     continue;
                 }
