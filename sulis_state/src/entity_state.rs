@@ -17,7 +17,6 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::Error;
-use std::ptr;
 use std::rc::Rc;
 use std::usize;
 
@@ -343,9 +342,7 @@ impl EntityState {
 
     pub fn clear_pc_vis(&mut self) {
         match self.ai_state {
-            AIState::Player { ref mut vis, .. } => unsafe {
-                ptr::write_bytes(vis.as_mut_ptr(), 0, vis.len());
-            },
+            AIState::Player { ref mut vis, .. } => vis.fill(false),
             _ => panic!(),
         }
     }
