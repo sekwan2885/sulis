@@ -17,7 +17,6 @@
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 use std::cmp::{self, Ordering};
-use std::mem;
 use std::rc::Rc;
 use std::time;
 
@@ -370,29 +369,39 @@ impl AreaView {
         millis: u32,
     ) {
         // let start_time = time::Instant::now();
+        let mgr = GameState::turn_manager();
+        let mgr = mgr.borrow();
+
+        // We need to keep the Rcs alive so that the RefMuts we create later stay valid
+        let mut visible_entities: Vec<Rc<RefCell<EntityState>>> = Vec::new();
+        for index in state.entity_iter() {
+            let entity = mgr.entity(*index);
+            if !entity
+                .borrow()
+                .location_points()
+                .any(|p| state.is_pc_visible(p.x, p.y))
+            {
+                continue;
+            }
+            visible_entities.push(entity);
+        }
+
+        // We need to keep the RefMuts alive so that the references in to_draw stay valid
+        let mut guards: Vec<RefMut<EntityState>> = Vec::new();
+        for entity in &visible_entities {
+            let mut entity = entity.borrow_mut();
+            entity.cache(renderer, &mut self.entity_texture_cache);
+            guards.push(entity);
+        }
+
         let mut to_draw: Vec<&dyn AreaDrawable> = Vec::new();
 
         for prop_state in state.props().iter() {
             to_draw.push(prop_state);
         }
 
-        let mgr = GameState::turn_manager();
-        let mgr = mgr.borrow();
-        for index in state.entity_iter() {
-            let entity = mgr.entity(*index);
-            let mut entity = entity.borrow_mut();
-            if !entity
-                .location_points()
-                .any(|p| state.is_pc_visible(p.x, p.y))
-            {
-                continue;
-            }
-
-            entity.cache(renderer, &mut self.entity_texture_cache);
-
-            let entity = unsafe { mem::transmute::<&EntityState, &'static EntityState>(&*entity) };
-
-            to_draw.push(entity);
+        for entity in &guards {
+            to_draw.push(&**entity);
         }
 
         to_draw.sort_by(|a, b| {
