@@ -73,6 +73,7 @@ pub struct AreaState {
 
     pc_vis_redraw: PCVisRedraw,
     pc_vis: Vec<bool>,
+    scratch_props_vis: HashSet<usize>,
 
     feedback_text: Vec<AreaFeedbackText>,
     scroll_to_callback: Option<Rc<RefCell<EntityState>>>,
@@ -125,6 +126,7 @@ impl AreaState {
             surface_grid,
             trigger_grid,
             pc_vis,
+            scratch_props_vis: HashSet::new(),
             pc_explored,
             pc_vis_redraw: PCVisRedraw::Not,
             feedback_text: Vec::new(),
@@ -668,7 +670,7 @@ impl AreaState {
     ) {
         let start_time = time::Instant::now();
 
-        let props_vis = calculate_los(
+        calculate_los(
             &mut self.pc_explored,
             &self.area,
             self.props.entire_vis_grid(),
@@ -676,11 +678,12 @@ impl AreaState {
             &mut entity.borrow_mut(),
             delta_x,
             delta_y,
+            &mut self.scratch_props_vis,
         );
 
         // set explored to true for any partially visible props
-        for prop_index in props_vis {
-            let prop = self.props.get(prop_index);
+        for prop_index in &self.scratch_props_vis {
+            let prop = self.props.get(*prop_index);
             for point in prop.location_points() {
                 let index = (point.x + point.y * self.area.width) as usize;
                 self.pc_explored[index] = true;
