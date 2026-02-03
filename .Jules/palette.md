@@ -1,0 +1,3 @@
+## 2024-10-15 - Input Placeholder Implementation Pattern
+**Learning:** In `sulis_core`'s custom widget system, `InputField` relies on an internal `Label` for rendering. When implementing placeholders, the `Label` renders the placeholder text, which updates its internal `text_draw_end_x`. This causes the cursor (carat) to appear at the end of the placeholder by default.
+**Action:** When rendering a placeholder in `InputField`, explicitly calculate the start position using `Label::get_draw_params(0.0, ...)` (which returns the alignment-aware start coordinate) and force the cursor to that position in `draw`.
