@@ -108,6 +108,18 @@ impl Default for AreaModel {
     }
 }
 
+fn sanitize_filename(filename: &str) -> String {
+    let sanitized: String = filename
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    if sanitized.is_empty() {
+        "untitled".to_string()
+    } else {
+        sanitized
+    }
+}
+
 impl AreaModel {
     pub fn id(&self) -> &str {
         &self.id
@@ -131,7 +143,7 @@ impl AreaModel {
     }
 
     pub fn set_filename(&mut self, filename: &str) {
-        self.filename = filename.to_string();
+        self.filename = sanitize_filename(filename);
     }
 
     pub fn set_location_kind(&mut self, location_kind: LocationKind) {
@@ -896,5 +908,21 @@ impl AreaModel {
         }
 
         (elevation, terrain)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sanitize_filename() {
+        assert_eq!(sanitize_filename("valid_name-123"), "valid_name-123");
+        assert_eq!(sanitize_filename("dir/file"), "dirfile");
+        assert_eq!(sanitize_filename("../parent"), "parent");
+        assert_eq!(sanitize_filename("file.yml"), "fileyml");
+        assert_eq!(sanitize_filename("Invalid!Name@"), "InvalidName");
+        assert_eq!(sanitize_filename(""), "untitled");
+        assert_eq!(sanitize_filename("!!!"), "untitled");
     }
 }
