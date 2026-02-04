@@ -14,8 +14,6 @@
 //  You should have received a copy of the GNU General Public License
 //  along with Sulis.  If not, see <http://www.gnu.org/licenses/>
 
-use std::ptr;
-
 use crate::{EntityState, GameState};
 use sulis_core::config::Config;
 use sulis_core::io::{DrawList, GraphicsRenderer};
@@ -127,9 +125,7 @@ impl EntityTextureCache {
     pub fn invalidate(&mut self) {
         self.entity_slots.clear();
 
-        unsafe {
-            ptr::write_bytes(self.slots.as_mut_ptr(), 0, self.slots.len());
-        }
+        self.slots.fill(false);
 
         let mgr = GameState::turn_manager();
         for entity in mgr.borrow().entity_iter() {

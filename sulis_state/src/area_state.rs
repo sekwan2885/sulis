@@ -694,7 +694,7 @@ impl AreaState {
     }
 
     pub fn update_view_visibility(&mut self) {
-        unsafe { std::ptr::write_bytes(self.pc_vis.as_mut_ptr(), 0, self.pc_vis.len()) }
+        self.pc_vis.fill(false);
 
         for entity in GameState::party().iter() {
             let entity = entity.borrow();
