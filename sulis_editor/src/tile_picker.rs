@@ -195,6 +195,10 @@ impl WidgetKind for TilePicker {
                 .borrow_mut()
                 .state
                 .add_text_arg("icon", &tile.image_display.full_id());
+            button
+                .borrow_mut()
+                .state
+                .add_text_arg("tooltip", &tile.id);
 
             let cb: Callback = Callback::new(Rc::new(move |widget, _kind| {
                 let parent = Widget::direct_parent(widget);

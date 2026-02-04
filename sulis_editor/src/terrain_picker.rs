@@ -229,6 +229,10 @@ impl WidgetKind for TerrainPicker {
                 .borrow_mut()
                 .state
                 .add_text_arg("icon", &base_tile_id);
+            button
+                .borrow_mut()
+                .state
+                .add_text_arg("tooltip", &terrain_kind.id);
 
             let cb: Callback = Callback::new(Rc::new(move |widget, _| {
                 let parent = Widget::direct_parent(widget);
