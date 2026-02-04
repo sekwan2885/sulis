@@ -265,6 +265,10 @@ impl WidgetKind for WallPicker {
                 .borrow_mut()
                 .state
                 .add_text_arg("icon", &base_tile_id);
+            button
+                .borrow_mut()
+                .state
+                .add_text_arg("tooltip", &wall_kind.id);
 
             let no_wall_ref = Rc::clone(&no_wall_button);
             let cb: Callback = Callback::new(Rc::new(move |widget, _| {

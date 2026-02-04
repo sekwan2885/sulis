@@ -160,6 +160,8 @@ themes:
                     from: button
                     foreground: "#icon#"
                     size: [20, 20]
+                    custom:
+                      tooltip: "#tooltip#"
       terrain_picker:
         background: bg_base
         border: [1, 1, 1, 1]
@@ -199,6 +201,8 @@ themes:
                     from: button
                     foreground: "#icon#"
                     size: [20, 20]
+                    custom:
+                      tooltip: "#tooltip#"
       elevation_picker:
         background: bg_base
         border: [1, 1, 1, 1]
@@ -418,6 +422,8 @@ themes:
                     from: button
                     foreground: "#icon#"
                     size: [20, 20]
+                    custom:
+                      tooltip: "#tooltip#"
       exit_confirmation_window:
         from: game.exit_confirmation
         children:
