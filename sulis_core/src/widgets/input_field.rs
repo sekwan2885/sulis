@@ -31,6 +31,7 @@ type KeyPressCallback = Rc<dyn Fn(&Rc<RefCell<Widget>>, &mut InputField, InputAc
 
 pub struct InputField {
     pub text: String,
+    pub placeholder: String,
     label: Rc<RefCell<Label>>,
     carat: Option<Rc<dyn Image>>,
     carat_width: f32,
@@ -45,6 +46,7 @@ impl InputField {
     pub fn new(text: &str) -> Rc<RefCell<InputField>> {
         Rc::new(RefCell::new(InputField {
             text: text.to_string(),
+            placeholder: String::new(),
             label: Label::new(text),
             carat: None,
             carat_width: 1.0,
@@ -58,6 +60,11 @@ impl InputField {
 
     pub fn set_ignore_next(&mut self) {
         self.ignore_next = true;
+    }
+
+    pub fn set_placeholder(&mut self, text: &str, widget: &Rc<RefCell<Widget>>) {
+        self.placeholder = text.to_string();
+        widget.borrow_mut().invalidate_layout();
     }
 
     pub fn set_key_press_callback(&mut self, cb: KeyPressCallback) {
@@ -101,10 +108,18 @@ impl WidgetKind for InputField {
     }
 
     fn layout(&mut self, widget: &mut Widget) {
-        if let Some(ref text) = self.label.borrow().text {
+        let show_placeholder = self.text.is_empty() && !self.placeholder.is_empty();
+
+        if show_placeholder {
+            widget.state.add_text_arg("0", &self.placeholder);
+        } else if let Some(ref text) = self.label.borrow().text {
             widget.state.add_text_arg("0", text);
         }
         widget.do_base_layout();
+
+        if show_placeholder {
+            widget.state.text_params.color.a *= 0.5;
+        }
 
         if let Some(ref font) = widget.state.font {
             widget.state.text_renderer = Some(Box::new(LineRenderer::new(font)));
@@ -180,8 +195,16 @@ impl WidgetKind for InputField {
         }
 
         if let Some(ref carat) = self.carat {
+            let x = if self.text.is_empty() {
+                let scale = widget.state.text_params.scale;
+                let (x, _) = Label::get_draw_params(0.0, scale, widget);
+                x
+            } else {
+                self.label.borrow().text_draw_end_x
+            };
+
             let rect = Rect {
-                x: self.label.borrow().text_draw_end_x + self.carat_offset,
+                x: x + self.carat_offset,
                 y: widget.state.inner_top() as f32
                     + (widget.state.inner_height() as f32 - self.carat_height) / 2.0,
                 w: self.carat_width,
